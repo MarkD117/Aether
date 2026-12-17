@@ -1,4 +1,5 @@
 import './style.css'
+import {eventHorizon,collapse,schwarzschild} from './hole'
 import {Body,Universe,sample,empty,V,Y,Z,X,axes,G,radius,rad,DAY,AU,clamp} from './model'
 import {camera,eye,draw,opening,overlay,pick,project,units,ctx,size,settings,calls,canvas} from './view'
 import {home} from './home'
@@ -84,6 +85,10 @@ function dispatch(a:string){
  const [act,arg]=a.split('-'),n=Number(arg)
  if(ed.drag){cancel();return}
  switch(act){
+ case 'horizon':{const h=eventHorizon();begin(h,V(0,0,h.bodies[0].radius*7.7));break}
+ case 'event':modal(dialog('Trigger event',b?'<div class="form">'+action('collapseHole','Convert to black hole','CircleDot')+'</div>':'Select an object first.'));break
+ case 'collapseHole':if(b){edit(()=>collapse(b));modal();pilot.focus(u,b,8)}break
+ case 'scenarios':modal(dialog('Scenarios',action('horizon','Event Horizon','Orbit')));break
  case 'enter':begin(nearEarth());break
  case 'new':begin(empty(),V(24000,20000,60000));modal(library(false));break
  case 'solar':begin(solar(),V(0,AU*36,AU*48),V(),'',6);break
@@ -149,7 +154,7 @@ ui.onchange=e=>{
  if(type==='gravity')edit(()=>u.gravity=+v)
  if(type==='guide')Object.assign(guides,{[key]:v})
  if(type==='set')Object.assign(settings,{[key]:v})
- if(type==='b'&&b)edit(()=>{Object.assign(b,{[key]:v});if(!b.overrides.includes(key))b.overrides.push(key)})
+ if(type==='b'&&b)edit(()=>{Object.assign(b,{[key]:v});if(b.kind==='hole'&&key==='mass')b.radius=schwarzschild(b.mass);if(!b.overrides.includes(key))b.overrides.push(key)})
  if(type.startsWith('coord')&&b)edit(()=>ed.write(b,ed.values(b).setComponent(+type.at(-1)!,+v)))
  if(!document.contains(t))editInput=false
 }

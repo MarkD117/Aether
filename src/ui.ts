@@ -56,6 +56,7 @@ export function inspector(u:Universe,b:Body,ed:Editor,tab:number,comparison:bool
  <h3>Trajectory</h3><div class="form">${field('Gravity prediction','guide-prediction',guides.prediction)}${field('Reference grid','guide-grid',guides.grid)}${field('Orbital plane','guide-plane',guides.plane)}<small id="forecast"></small></div>`
  const props=`<div class="form">${field('Name','b-name',b.name)}${field('Mass · kg','b-mass',b.mass,'number',.001)}${field('Radius · km','b-radius',b.radius,'number',.000001)}${field('Spin · hours','b-spin',b.spin)}${field('Temp · K','b-temperature',b.temperature,'number',0)}${field('Age · yr','b-age',b.age,'number',0)}${field('Composition','b-composition',b.composition)}${field('Tint','b-color',b.color,'color')}${field('Seed','b-seed',b.seed)}
  ${b.kind==='star'?field('Luminosity · L☉','b-lum',b.lum,'number',0):''}
+ ${b.kind==='hole'?field('Accretion','b-accretion',b.accretion,'range',0,3,'.01')+field('Polar jets','b-jets',b.jets,'range',0,3,'.01')+'<p class="note">Rotate to orient disc. Mass sets the Schwarzschild radius. Lighting and lensing are illustrative.</p>':''}
  ${field('Freeze body','b-frozen',b.frozen)}
  <small>Edited · ${html(b.overrides.join(', ')||'None')}</small></div>`
  return `<header class="line"><div><div class="overline">${kindName[b.kind]}</div><h2>${html(b.name)}</h2></div><div class="row">${btn('collapse','Collapse','PanelRightClose')}${btn('deselect','Deselect','X')}</div></header>

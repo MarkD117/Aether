@@ -30,7 +30,7 @@ function plane(fragmentShader:string,uniforms:Record<string,{value:any}>){
 }
 const sky=plane(shader.sky,{randomMap:{value:randomMap},invProj:{value:camera.projectionMatrixInverse},turn:{value:new T.Matrix3()},time:{value:0}})
 sky.renderOrder=-10;scene.add(sky)
-const post=plane(shader.finish,{frame:{value:target.texture},res:{value:new T.Vector2()},suns:{value:[new T.Vector4(),new T.Vector4()]},tints:{value:[V(),V()]},exposure:{value:1},glow:{value:1},contrast:{value:1},warm:{value:0}})
+const post=plane(shader.finish,{time:{value:0},hole:{value:new T.Vector4()},normalView:{value:V()},disk:{value:new T.Vector4()},randomMap:{value:randomMap},frame:{value:target.texture},res:{value:new T.Vector2()},suns:{value:[new T.Vector4(),new T.Vector4()]},tints:{value:[V(),V()]},exposure:{value:1},glow:{value:1},contrast:{value:1},warm:{value:0}})
 screen.add(post)
 const coords=[],sizes=[]
 for(let i=0;i<66000;i++){
@@ -126,9 +126,20 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  fx.tints.value[i].copy(rgb(b.color))
  }
  const inv=camera.quaternion.clone().invert()
+ fx.hole.value.z=0;fx.time.value=time
+ let lensBody:Body|undefined
+ for(const o of u.bodies)if(o.kind==='hole'){
+ const p=project(o.pos),r=size(o,menu)/units(p.z)/innerHeight
+ if(p.z>0&&r>fx.hole.value.z){
+ fx.hole.value.set(p.x/innerWidth,1-p.y/innerHeight,r,1)
+ fx.normalView.value.copy(Y).applyQuaternion(o.q).applyQuaternion(inv)
+ fx.disk.value.set(o.accretion,o.temperature/12000,o.jets,o.spin||1)
+ lensBody=o
+ }
+ }
  for(const b of u.bodies){
  const g=meshes.get(b.id)||create(b)
- g.position.copy(b.pos).sub(eye)
+ g.visible=b!==lensBody;g.position.copy(b.pos).sub(eye)
  const r=size(b,menu),s=r/radius(b)
  g.scale.copy(b.scale).multiplyScalar(b.radius*s);g.quaternion.copy(b.q)
  const mesh=g.children[0] as T.Mesh<T.SphereGeometry,T.ShaderMaterial>

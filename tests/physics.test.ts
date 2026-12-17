@@ -43,3 +43,9 @@ test('3D collision and merger conserve mass and momentum',()=>{
  evolve(u,200,100,merge);assert.equal(u.bodies.length,1)
  assert.equal(c.mass,s.mass);assert.ok(s.vel.distanceTo(c.vel)<1e-12)
 })
+
+import {schwarzschild} from '../src/hole'
+test('Schwarzschild radius scales linearly with mass',()=>{
+ assert.ok(Math.abs(schwarzschild(SOL)-2.953)<.001)
+ assert.equal(schwarzschild(10*SOL).toFixed(3),(10*schwarzschild(SOL)).toFixed(3))
+})

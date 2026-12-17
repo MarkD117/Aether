@@ -1,3 +1,4 @@
+import {lens} from './hole'
 export const noise = /* glsl */ `
 uniform sampler2D randomMap;
 float n(vec3 p){
@@ -66,6 +67,7 @@ void main(){
  float rim=1.-mu;
  vec3 a=p*5.+seed;
  float f=fb(a);
+ if(kind==6){gl_FragColor=vec4(0.,0.,0.,1.);return;}
  if(kind==5){
   float plasma=fb(p*34.+f*5.+time*.13);
   float cell=n(p*230.+plasma*4.+time*.23);
@@ -145,6 +147,7 @@ uniform vec4 suns[2];
 uniform vec3 tints[2];
 varying vec2 vUv;
 vec3 sampleScene(vec2 uv){return texture(frame,uv).rgb;}
+`+noise+lens+`
 void main(){
  vec2 uv=vUv,ratio=vec2(res.x/res.y,1.);
  vec3 color=sampleScene(uv);
@@ -157,6 +160,7 @@ void main(){
   vec3 light=tints[i]*(flare+.29*streak+exp(-r*23.)*rays*.52)+vec3(.94,.95,1.)*pow(a/(a+r),5.)*3.;
   color+=light*suns[i].w*glow;
  }
+ if(hole.z>0.)color=blackHole(uv,ratio,color);
  vec2 off=(uv-.5);
  color=pow(max(vec3(0.),color*exposure),vec3(contrast))*vec3(1.+warm,1.,1.-warm);
  color*=1.-.44*dot(off,off);
