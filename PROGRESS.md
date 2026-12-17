@@ -6,3 +6,5 @@ Build the WebGL2 scene, camera and cinematic launcher. TypeScript production bui
 Implement adaptive 3D gravity, prediction worker, transform tools and flight. Five numerical tests and production build passed. Playwright exercised all four modes with axis locks, precise input and undo/redo. Fixed the camera-relative aim, coordinate input overflow, absent play icon and overlapping labels. Remaining menu modules will be connected in subsequent milestones.
 
 Render Event Horizon with an animated disc, lens and camera-dependent jets. Inspected the Event Horizon screenshot in Edge and reduced high frequency aliasing. Build and six tests passed. Lensing is a screen-space approximation for the largest apparent hole. Tidal break-up follows with fragmentation.
+
+Add collision outcomes, tidal disruption, luminous ejecta and encounter replay. Captured Impact in Edge. Reduced regularity of fragment shapes, sizes and heat and corrected tracking after merger. Seven tests passed, including mass and 3D momentum conservation after fragmentation. Outcomes use heuristic thresholds. The GPU dust has no mass.

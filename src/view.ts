@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Body,Universe,V,X,Y,Z,radius,rng,rad,clamp} from './model'
 import * as shader from './shaders'
 
-export const settings={resolution:1,bloom:1,fov:45,exposure:1,contrast:1,warm:0,stars:1,detail:1,city:true,enhanced:true,atmosphere:1,inertia:true}
+export const settings={particles:1,resolution:1,bloom:1,fov:45,exposure:1,contrast:1,warm:0,stars:1,detail:1,city:true,enhanced:true,atmosphere:1,inertia:true}
 export const camera=new T.PerspectiveCamera(45,1,.00001,1e16)
 export const eye=V(0,0,24000)
 export const canvas=document.querySelector<HTMLCanvasElement>('#space')!
@@ -30,7 +30,7 @@ function plane(fragmentShader:string,uniforms:Record<string,{value:any}>){
 }
 const sky=plane(shader.sky,{randomMap:{value:randomMap},invProj:{value:camera.projectionMatrixInverse},turn:{value:new T.Matrix3()},time:{value:0}})
 sky.renderOrder=-10;scene.add(sky)
-const post=plane(shader.finish,{time:{value:0},hole:{value:new T.Vector4()},normalView:{value:V()},disk:{value:new T.Vector4()},randomMap:{value:randomMap},frame:{value:target.texture},res:{value:new T.Vector2()},suns:{value:[new T.Vector4(),new T.Vector4()]},tints:{value:[V(),V()]},exposure:{value:1},glow:{value:1},contrast:{value:1},warm:{value:0}})
+const post=plane(shader.finish,{time:{value:0},blast:{value:new T.Vector4()},hole:{value:new T.Vector4()},normalView:{value:V()},disk:{value:new T.Vector4()},randomMap:{value:randomMap},frame:{value:target.texture},res:{value:new T.Vector2()},suns:{value:[new T.Vector4(),new T.Vector4()]},tints:{value:[V(),V()]},exposure:{value:1},glow:{value:1},contrast:{value:1},warm:{value:0}})
 screen.add(post)
 const coords=[],sizes=[]
 for(let i=0;i<66000;i++){
@@ -115,6 +115,7 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  }
  const sources=u.bodies.filter(b=>b.kind==='star').sort((a,b)=>a.pos.distanceTo(eye)-b.pos.distanceTo(eye))
  const fx=post.material.uniforms
+ effects(u,fx)
  fx.glow.value=settings.bloom;fx.exposure.value=settings.exposure;fx.contrast.value=settings.contrast;fx.warm.value=settings.warm
  for(let i=0;i<2;i++){
  const b=sources[i];fx.suns.value[i].set(0,0,.01,0)
@@ -174,4 +175,45 @@ export function opening(u:Universe,t:number){
  moon.pos.set((.42-cx)*aspect,cy-.02-.015*Math.cos(t*.11),-k).multiplyScalar(6e4)
  moon.radius=2130
  earth.q.setFromAxisAngle(Z,-.31).multiply(new T.Quaternion().setFromAxisAngle(X,.5)).multiply(new T.Quaternion().setFromAxisAngle(Y,-2.03+.22*Math.sin(t*.023)))
+}
+
+// Luminous dust is a GPU effect. The dynamics solver owns all massive fragments.
+const spray=new T.BufferGeometry(),specks=[]
+for(let i=0;i<9600;i++){
+ const a=random()*Math.PI*2,y=random()*2-1,r=Math.sqrt(1-y*y),speed=.35+random()**3*1.6
+ specks.push(Math.cos(a)*r*speed,y*speed,Math.sin(a)*r*speed)
+}
+spray.setAttribute('position',new T.Float32BufferAttribute(specks,3))
+const plume=new T.Points(spray,new T.ShaderMaterial({
+ uniforms:{age:{value:0}},transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:false,
+ vertexShader:`
+ uniform float age;varying float alpha;
+ void main(){
+ float r=length(position);
+ vec3 pos=position*(.56+pow(age,.7)*2.1);
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+ alpha=(1.-smoothstep(.2,4.5,age))*(.4+r*.42);
+ gl_PointSize=(1.+5.*fract(position.x*319.))*alpha;
+ }`,
+ fragmentShader:`
+ varying float alpha;
+ void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.51,.18,alpha*exp(-16.*d*d));}`
+}))
+plume.frustumCulled=false;plume.visible=false;scene.add(plume)
+let blast:{pos:T.Vector3,vel:T.Vector3,start:number,scale:number,stamp:number}|undefined
+export function burst(b?:Body,r=1,stamp=0){
+ blast=b?{pos:b.pos.clone(),vel:b.vel.clone(),start:performance.now(),scale:r,stamp}:undefined
+}
+export function particleCount(){return plume.visible?spray.drawRange.count:0}
+function effects(u:Universe,fx:T.ShaderMaterial['uniforms']){
+ const age=blast?Math.max(0,(performance.now()-blast.start)/1000):9
+ fx.blast.value.z=0;plume.visible=false
+ if(!blast||age>5)return
+ const p=blast.pos.clone().addScaledVector(blast.vel,u.time-blast.stamp)
+ const center=project(p)
+ if(center.z<=0)return
+ fx.blast.value.set(center.x/innerWidth,1-center.y/innerHeight,blast.scale/units(center.z)/innerHeight,age)
+ plume.visible=true;plume.material.uniforms.age.value=age
+ spray.setDrawRange(0,Math.floor(9600*settings.particles))
+ plume.position.copy(p).sub(eye);plume.scale.setScalar(blast.scale)
 }

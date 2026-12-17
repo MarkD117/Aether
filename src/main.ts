@@ -1,4 +1,6 @@
 import './style.css'
+import {burst,particleCount} from './view'
+import {impact,detect,collide,nova,eject,dynamics} from './events'
 import {eventHorizon,collapse,schwarzschild} from './hole'
 import {Body,Universe,sample,empty,V,Y,Z,X,axes,G,radius,rad,DAY,AU,clamp} from './model'
 import {camera,eye,draw,opening,overlay,pick,project,units,ctx,size,settings,calls,canvas} from './view'
@@ -19,6 +21,7 @@ function toast(text:string){setText('toast',text);clearTimeout(timer);timer=wind
 let u=sample(),menu=true,intro=true,silent=false,slide=0,hidden=false,panel='',stats=false
 let selected='',collapsed=false,tab=0,comparison=false,tool='select',paused=false,rate=1,reverse=false
 let ghost:Body|undefined,measure='',measurement='',editInput=false
+let replay:Universe|undefined,slowing=false
 let fps=0,achieved=0,steps=0,perSecond=0,limited=false
 const time=new Timeline(),ed=new Editor(),pilot=new Pilot()
 const selectedBody=()=>u.bodies.find(b=>b.id===selected)
@@ -59,6 +62,7 @@ function mode(k:string,armed=false){
 }
 function begin(state:Universe,at=V(11800,6200,23400),look=state.bodies[0]?.pos||V(),id=state.bodies[0]?.id||'',speed=1,cam=1){
  menu=hidden=intro=paused=reverse=stats=false;panel='';stage.className='';rate=speed;u=state
+ burst();replay=undefined;slowing=false
  measurement=measure='';time.reset(u);pilot.set(u,at,look,id,cam);choose()
 }
 function restore(state:Universe){
@@ -85,10 +89,13 @@ function dispatch(a:string){
  const [act,arg]=a.split('-'),n=Number(arg)
  if(ed.drag){cancel();return}
  switch(act){
+ case 'impact':begin(impact(),V(3000,3800,44000),V(),'',3,6);break
+ case 'explode':if(b){const r=radius(b);replay=copy(u);edit(()=>{if(b.kind==='star')nova(u,b);else{eject(u,b,.91,6);b.kind='lava';b.temperature=2500}});burst(b,r,u.time);modal()}break
+ case 'replay':if(replay){panel='';burst();restore(copy(replay));paused=false}break
  case 'horizon':{const h=eventHorizon();begin(h,V(0,0,h.bodies[0].radius*7.7));break}
- case 'event':modal(dialog('Trigger event',b?'<div class="form">'+action('collapseHole','Convert to black hole','CircleDot')+'</div>':'Select an object first.'));break
+ case 'event':modal(dialog('Trigger event',(replay?action('replay','Replay last encounter','Rewind'):'')+(b?'<div class="form">'+action('explode',b.kind==='star'?'Trigger supernova':'Explode','Zap')+action('collapseHole','Convert to black hole','CircleDot')+'</div>':'Select an object first.')));break
  case 'collapseHole':if(b){edit(()=>collapse(b));modal();pilot.focus(u,b,8)}break
- case 'scenarios':modal(dialog('Scenarios',action('horizon','Event Horizon','Orbit')));break
+ case 'scenarios':modal(dialog('Scenarios',action('impact','Impact','Zap')+action('horizon','Event Horizon','Orbit')));break
  case 'enter':begin(nearEarth());break
  case 'new':begin(empty(),V(24000,20000,60000));modal(library(false));break
  case 'solar':begin(solar(),V(0,AU*36,AU*48),V(),'',6);break
@@ -230,7 +237,15 @@ overlay.ondblclick=e=>{const b=pick(u,e.clientX,e.clientY);if(b){choose(b);pilot
 overlay.onpointercancel=()=>{pointer=null;pilot.pointer=-1;if(ed.drag)cancel()}
 overlay.onwheel=e=>{e.preventDefault();if(!menu&&!panel&&!ed.drag)pilot.wheel(e,u)}
 function advance(dt:number){
- const result=evolve(u,dt,96,merge)
+ const check=detect(u)
+ if(check.disrupted){burst(check.disrupted,radius(check.disrupted),u.time);toast('Tidal disruption')}
+ slowing=check.slow&&dynamics.slow&&dt>0
+ const result=evolve(u,slowing?dt*.25:dt,96,(a,b,state)=>{
+ const r=Math.max(radius(a),radius(b)),important=!a.fragment&&!b.fragment
+ if(important)replay=copy(time.frames[Math.max(0,time.index-25)]||state)
+ const c=collide(a,b,state)
+ if(important){if(pilot.mode===6&&c.kind!=='Grazing contact')pilot.track(u,c.body.id,2);burst(c.body,r,state.time);if(!hidden)toast(c.kind)}
+ })
  limited=result.limited;steps+=result.steps
  if(result.collision){dirty();if(!selectedBody())choose();else refreshInspector()}
  return result.elapsed
@@ -278,12 +293,12 @@ function live(){
  if(tl&&!tl.matches(':active')){tl.max=String(Math.max(1,time.frames.length-1));tl.value=String(time.index)}
  const status=el('status')
  if(status){
- const msg=ghost?(tool==='shoot'?'Drag to launch':'Click to place')+' · '+ghost.name+' · Esc cancels':ed.active?names[tools.indexOf(ed.mode)]+' '+ed.lock.toUpperCase()+' · Physics paused':limited?'Speed limited · close encounter stability':tool==='measure'?'Choose two bodies':tool==='delete'?'Click to delete · Esc cancels':''
+ const msg=ghost?(tool==='shoot'?'Drag to launch':'Click to place')+' · '+ghost.name+' · Esc cancels':ed.active?names[tools.indexOf(ed.mode)]+' '+ed.lock.toUpperCase()+' · Physics paused':slowing?'Collision slow motion':limited?'Speed limited · close encounter stability':tool==='measure'?'Choose two bodies':tool==='delete'?'Click to delete · Esc cancels':''
  status.hidden=!msg;status.textContent=msg
  }
  if(b&&el('readout'))el('readout')!.innerHTML=info(u,b,comparison)
  if(b&&el('coord0')&&!editInput)ed.values(b).toArray().forEach((v,i)=>input('coord'+i).value=String(val(v)))
- setText('stats',fps+' FPS   '+(1000/Math.max(1,fps)).toFixed(1)+' ms\n'+perSecond+' steps/s\n'+u.bodies.length+' bodies\n'+calls+' draw calls')
+ setText('stats',fps+' FPS   '+(1000/Math.max(1,fps)).toFixed(1)+' ms\n'+perSecond+' steps/s\n'+u.bodies.length+' bodies\n'+particleCount()+' FX particles\n'+calls+' draw calls')
 }
 let start=performance.now(),last=start,count=0,sim=0,check=start,lastSnap=start,lastUi=0
 function frame(now:number){

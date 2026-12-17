@@ -143,6 +143,7 @@ export const finish=`
 uniform sampler2D frame;
 uniform vec2 res;
 uniform float glow,exposure,contrast,warm;
+uniform vec4 blast;
 uniform vec4 suns[2];
 uniform vec3 tints[2];
 varying vec2 vUv;
@@ -161,6 +162,22 @@ void main(){
   color+=light*suns[i].w*glow;
  }
  if(hole.z>0.)color=blackHole(uv,ratio,color);
+ if(blast.z>0.){
+ vec2 p=(uv-blast.xy)*ratio/blast.z;
+ float t=blast.w;
+ float r=length(p);
+ float shock=.62+pow(t,.82)*1.95;
+ float a=atan(p.y,p.x);
+ float ash=fb(vec3(p*2.,t*1.8));
+ float haze=fb(vec3(p*6.,ash*3.+t));
+ float shell=abs(r-shock+.05*(ash-.5));
+ float cloud=pow(haze*.78+ash*.52,3.)*exp(-r*r/(shock*shock));
+ float fire=exp(-r*r*1.6)*exp(-t*1.6);
+ float wave=exp(-shell*75.)+.46*exp(-shell*11.);
+ vec3 dust=vec3(1.,.27,.048)*cloud*1.48+vec3(1.,.65,.3)*wave;
+ color+=dust*exp(-t*.78)+vec3(1.,.68,.37)*(fire*3.1+exp(-t*7.)*.97);
+ color+=vec3(1.,.53,.22)*exp(-abs(p.y)*42.-abs(p.x)*.8-t*2.);
+ }
  vec2 off=(uv-.5);
  color=pow(max(vec3(0.),color*exposure),vec3(contrast))*vec3(1.+warm,1.,1.-warm);
  color*=1.-.44*dot(off,off);

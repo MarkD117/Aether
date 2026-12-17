@@ -49,3 +49,13 @@ test('Schwarzschild radius scales linearly with mass',()=>{
  assert.ok(Math.abs(schwarzschild(SOL)-2.953)<.001)
  assert.equal(schwarzschild(10*SOL).toFixed(3),(10*schwarzschild(SOL)).toFixed(3))
 })
+
+import {impact,collide} from '../src/events'
+test('impact fragments conserve 3D momentum and mass',()=>{
+ const u=impact(),before=center(u.bodies)
+ evolve(u,1400,300,collide)
+ const after=center(u.bodies)
+ assert.ok(u.bodies.length>2)
+ assert.ok(after.vel.distanceTo(before.vel)<1e-10)
+ assert.ok(Math.abs(after.mass/before.mass-1)<1e-12)
+})

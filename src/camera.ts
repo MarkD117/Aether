@@ -73,7 +73,7 @@ export class Pilot{
  if(this.mode===3)this.mouse(dt*9,0,0)
  if(this.mode===6&&u.bodies.length>1){
  const [a,c]=u.bodies
- this.pivot.copy(a.pos).lerp(c.pos,.5);camera.lookAt(this.pivot.clone().sub(eye))
+ this.pivot.copy(a.pos).lerp(c.pos,c.fragment?0:.5);camera.lookAt(this.pivot.clone().sub(eye))
  }
  const held=(k:string)=>Number(this.keys.has(k))
  const v=V(held('d')-held('a'),held('e')-held('q'),held('s')-held('w')).normalize()
