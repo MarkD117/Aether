@@ -1,0 +1,53 @@
+@import '@fontsource/manrope/latin-400.css';
+@import '@fontsource/manrope/latin-600.css';
+@import '@fontsource/space-grotesk/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+:root{color-scheme:dark;--cyan:#83e8ff;--muted:#93a5b9;--line:rgba(167,213,253,.16);--mono:'IBM Plex Mono',monospace;--head:'Space Grotesk',sans-serif;font:14px Manrope,sans-serif;background:#010308;color:#eff8ff}
+*{box-sizing:border-box}
+body{margin:0;user-select:none;overflow:hidden}
+body,main,canvas,#ui{position:fixed;inset:0;width:100%;height:100%}
+canvas{display:block;touch-action:none}
+#ui{pointer-events:none}
+#ui>*{pointer-events:auto}
+button,select,input{font:inherit;color:inherit;background:none;border:none;outline-offset:3px;outline-color:var(--cyan)}
+button,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:background .16s,color .16s,opacity .16s}
+button:hover{color:white;background:#9bdcff14}
+button:active{opacity:.7}
+svg{width:19px;height:19px;flex-shrink:0}
+.icon{padding:10px;border-radius:6px;color:#c4d2e3}
+.on,.icon:hover{background:#75dcff19;color:var(--cyan)}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dawn{from{opacity:0}to{opacity:1}}
+main.intro{animation:dawn 1.6s both}
+.home{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,4,10,.64),transparent 56%),linear-gradient(0deg,#00030c91,transparent 23%);--side:8.1vw}
+.home.intro>*{animation:enter 1.25s .52s both}
+.menu{position:absolute;left:var(--side);top:49%;transform:translateY(-50%);width:clamp(340px,31vw,630px)}
+.home.intro>.menu{animation:dawn 1.55s .52s both}
+.menu img{display:block;width:100%;margin-left:-1.6%;filter:drop-shadow(0 1px 14px #bdeaff26)}
+.tagline{font-size:clamp(13px,1.08vw,21px);line-height:1.55;letter-spacing:.065em;color:#bbcede;margin:1.55vh 0 6vh}
+.menu nav{display:grid;gap:clamp(2px,.55vh,9px);width:clamp(264px,20vw,390px)}
+.menu nav button{border-left:2px solid transparent;height:clamp(41px,5.75vh,80px);padding:0 6% 0 7%;justify-content:flex-start;gap:clamp(16px,1.35vw,29px);font:500 clamp(13px,1vw,20px) var(--head);letter-spacing:.155em;text-transform:uppercase;color:#dae5f4;position:relative}
+.menu button svg{height:clamp(18px,1.45vw,26px);width:auto;color:#a6bdd5}
+.menu nav button:hover,.menu nav button.primary{background:linear-gradient(90deg,#48c9f12e,#47a8f212 87%,transparent);border-color:#86eaff;color:var(--cyan)}
+.menu nav .primary:before,.menu nav .primary:after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,#88eaff61,transparent)}
+.menu nav .primary:after{top:auto;bottom:0}
+.menu nav button:hover{background-color:#61d9fc18}
+.menu nav .primary svg,.menu nav button:hover svg{color:inherit}
+.primary svg:first-child{fill:currentColor;filter:drop-shadow(0 0 9px #5feaff70)}
+.primary svg:last-child{margin-left:auto}
+.menu hr{border:0;height:1px;background:linear-gradient(90deg,#9dbbd049,transparent);width:90%;margin:1vh 0 1vh 7%}
+.quick{position:absolute;right:3.1vw;top:4.7vh;display:flex;gap:10px}
+.quick button,.reel button{width:42px;height:42px;border-radius:50%;border:1px solid #c6e8ff38;background:#06112059;backdrop-filter:blur(8px);color:#e2f1ff}
+.quick button:hover,.reel button:hover{border-color:var(--cyan);color:var(--cyan)}
+.version,.reel{position:absolute;bottom:5vh;display:flex;align-items:center;gap:14px;font:11px var(--mono);letter-spacing:.15em}
+.version{left:var(--side);color:#8198ae;bottom:6vh}
+.beacon{background:#7bebff;width:6px;height:6px;border-radius:50%;box-shadow:0 0 11px #4bdcff;display:inline-block}
+.reel{right:3.1vw}
+.reel span{display:flex;align-items:center;gap:16px;margin-right:10px;color:#deefff}
+.reel b{font-weight:400;color:#87e5ff}
+.reel i{width:48px;height:1px;background:#b8d5ea6e}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18%;background:#030b18e8;border:1px solid var(--line);border-radius:8px;padding:12px 18px;font-size:13px;pointer-events:none}
+#toast:empty{display:none}
+@media(max-height:650px){.menu nav button{height:6vh;font-size:12px}.menu img{width:75%}.tagline{margin-bottom:3vh}.version{bottom:3vh}}
+@media(max-width:680px){.menu{width:min(84vw,340px)}.reel span{display:none}.home{background:linear-gradient(90deg,#000a,transparent)}.version{font-size:9px}.quick{top:2vh}}
