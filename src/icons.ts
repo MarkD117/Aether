@@ -1,5 +1,126 @@
-import {Play, Pause, Orbit, Plus, FolderOpen, Layers, Settings2, Keyboard, ChevronRight,ChevronLeft,Maximize,Minimize,Volume2,VolumeX, X, Save, Camera, Activity,MousePointer2, Rocket, Move3d, Trash2, Ruler, Magnet, Zap, Rewind, StepForward,Bookmark,FastForward,Undo2,Redo2,Focus,ScanEye, Rotate3d, Scale3d,MoveUpRight,SlidersHorizontal,Grid3x3, Ellipsis,Copy,PanelRightClose, Check, Globe2, CircleDot, Crosshair, Sun, ArrowDownToLine, List,RefreshCw, Eye, Gauge, Aperture} from 'lucide'
-const icons={Play,Pause,Orbit,Plus,FolderOpen,Layers,Settings2,Keyboard,ChevronRight,ChevronLeft,Maximize,Minimize,Volume2,VolumeX,X,Save,Camera,Activity,MousePointer2,Rocket,Move3d,Trash2,Ruler,Magnet,Zap,Rewind,StepForward,Bookmark,FastForward,Undo2,Redo2,Focus,ScanEye,Rotate3d,Scale3d,MoveUpRight,SlidersHorizontal,Grid3x3,Ellipsis,Copy,PanelRightClose,Check,Globe2,CircleDot,Crosshair,Sun,ArrowDownToLine,List,RefreshCw,Eye,Gauge,Aperture}
-export type Icon=keyof typeof icons
-export const icon=(name:Icon)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+icons[name].map(([tag,attr])=>'<'+tag+' '+Object.entries(attr).map(([k,v])=>k+'="'+v+'"').join(' ')+' />').join('')+'</svg>'
-export const btn=(action:string,title:string,i:Icon,active=false)=>`<button data-a="${action}" title="${title}" aria-label="${title}" class="icon ${active?'on':''}">${icon(i)}</button>`
+import {
+  Play,
+  Pause,
+  Orbit,
+  Plus,
+  FolderOpen,
+  Layers,
+  Settings2,
+  Keyboard,
+  ChevronRight,
+  ChevronLeft,
+  Maximize,
+  Minimize,
+  Volume2,
+  VolumeX,
+  X,
+  Save,
+  Camera,
+  Activity,
+  MousePointer2,
+  Rocket,
+  Move3d,
+  Trash2,
+  Ruler,
+  Magnet,
+  Zap,
+  Rewind,
+  StepForward,
+  Bookmark,
+  FastForward,
+  Undo2,
+  Redo2,
+  Focus,
+  ScanEye,
+  Rotate3d,
+  Scale3d,
+  MoveUpRight,
+  SlidersHorizontal,
+  Grid3x3,
+  Ellipsis,
+  Copy,
+  PanelRightClose,
+  Check,
+  Globe2,
+  CircleDot,
+  Crosshair,
+  Sun,
+  ArrowDownToLine,
+  List,
+  RefreshCw,
+  Eye,
+  Gauge,
+  Aperture,
+} from 'lucide'
+const icons = {
+  Play,
+  Pause,
+  Orbit,
+  Plus,
+  FolderOpen,
+  Layers,
+  Settings2,
+  Keyboard,
+  ChevronRight,
+  ChevronLeft,
+  Maximize,
+  Minimize,
+  Volume2,
+  VolumeX,
+  X,
+  Save,
+  Camera,
+  Activity,
+  MousePointer2,
+  Rocket,
+  Move3d,
+  Trash2,
+  Ruler,
+  Magnet,
+  Zap,
+  Rewind,
+  StepForward,
+  Bookmark,
+  FastForward,
+  Undo2,
+  Redo2,
+  Focus,
+  ScanEye,
+  Rotate3d,
+  Scale3d,
+  MoveUpRight,
+  SlidersHorizontal,
+  Grid3x3,
+  Ellipsis,
+  Copy,
+  PanelRightClose,
+  Check,
+  Globe2,
+  CircleDot,
+  Crosshair,
+  Sun,
+  ArrowDownToLine,
+  List,
+  RefreshCw,
+  Eye,
+  Gauge,
+  Aperture,
+}
+export type Icon = keyof typeof icons
+export const icon = (name: Icon) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">' +
+  icons[name]
+    .map(
+      ([tag, attr]) =>
+        '<' +
+        tag +
+        ' ' +
+        Object.entries(attr)
+          .map(([k, v]) => k + '="' + v + '"')
+          .join(' ') +
+        ' />',
+    )
+    .join('') +
+  '</svg>'
+export const btn = (action: string, title: string, i: Icon, active = false) =>
+  `<button data-a="${action}" title="${title}" aria-label="${title}" class="icon ${active ? 'on' : ''}">${icon(i)}</button>`

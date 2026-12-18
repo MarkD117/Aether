@@ -1,4 +1,4 @@
-import {lens} from './hole'
+import { lens } from './hole'
 export const noise = /* glsl */ `
 uniform sampler2D randomMap;
 float n(vec3 p){
@@ -11,16 +11,19 @@ float fb(vec3 p){
  float a=.5,r=0.;for(int i=0;i<7;i++){r+=a*n(p);p=p.yzx*2.03+3.1;a*=.51;} return r;
 }
 `
-export const quad=`
+export const quad = `
 varying vec2 vUv;
 void main(){vUv=uv; gl_Position=vec4(position.xy,0.,1.);}
 `
-export const sky=`
+export const sky =
+  `
 varying vec2 vUv;
 uniform mat4 invProj;
 uniform mat3 turn;
 uniform float time;
-`+noise+`
+` +
+  noise +
+  `
 void main(){
  vec3 d=normalize(turn*(invProj*vec4(vUv*2.-1.,1.,1.)).xyz);
  vec3 p=d*4.8+vec3(3.4,8.,9.1);
@@ -38,18 +41,30 @@ void main(){
  col+=vec3(.34,.21,.19)*exp(-r*27.)*dust*cloud;
  gl_FragColor=vec4(col,1.);
 }`
-export const surfaceVertex=`
+export const surfaceVertex =
+  `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 N,P,D;
 varying vec2 coords;
+#ifdef TERRAIN
+uniform float relief, seed;
+` +
+  noise +
+  `
+#endif
 void main(){
- vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+ vec3 displaced=position;
+ #ifdef TERRAIN
+ if(relief>0.)displaced*=1.+relief*(fb(position*13.+seed)-.48);
+ #endif
+ vec4 mvPosition=modelViewMatrix*vec4(displaced,1.);
  P=position;N=normalMatrix*normal; D=-mvPosition.xyz;coords=uv;
  gl_Position=projectionMatrix*mvPosition;
  #include <logdepthbuf_vertex>
 }`
-export const surface=`
+export const surface =
+  `
 #include <logdepthbuf_pars_fragment>
 varying vec3 N,P,D;
 varying vec2 coords;
@@ -58,7 +73,9 @@ uniform int kind;
 uniform sampler2D earth,lights;
 uniform vec3 tint,sun,sun2,axis;
 uniform float second;
-`+noise+`
+` +
+  noise +
+  `
 void main(){
  #include <logdepthbuf_fragment>
  vec3 v=normalize(D),m=normalize(N),p=normalize(P);
@@ -108,8 +125,20 @@ void main(){
  }else{
   float g=fb(a*3.+f*.45),detail=fb(a*16.);
   albedo=tint*(.18+f*.44+g*.67+detail*.32);
-  if(kind==1){albedo*=.56+.51*smoothstep(.32,.68,f+g*.06);atm=tint;}
-  if(kind==3){spec=.5;albedo*=1.24;}
+  if(kind==1){
+   albedo*=.56+.51*smoothstep(.32,.68,f+g*.06);atm=tint;
+   float nearSurface=1.-smoothstep(.0001,.0014,length(fwidth(p)));
+   if(nearSurface>0.){
+    float grain=fb(p*930.+detail*.8)+.4*n(p*4700.);
+    albedo*=mix(1.,.12+.92*grain,nearSurface);
+    vec3 surfaceNormal=normalize(cross(dFdx(-D),dFdy(-D)));
+    l=mix(l,max(0.,dot(surfaceNormal,sun)),nearSurface*.72);
+   }
+  }
+  if(kind==3){
+ float crevasse=1.-smoothstep(.0,.015,abs(f+g*.21-.56));
+ spec=.5;albedo*=1.24-crevasse*.43;
+ }
   if(kind==4){
    float crack=abs(g+detail*.09-.51);
    emission=vec3(1.,.24,.033)*(.065/(.023+crack*6.))*smoothstep(.27,.51,f)*clamp(heat/800.,.1,2.);
@@ -136,7 +165,7 @@ void main(){
  c+=air*(atm*(scatter*.91+pow(rim,1.7)*sunlit*.27)+vec3(.63,.86,1.)*pow(rim,12.)*facing);
  gl_FragColor=vec4(c,1.);
 }`
-export const halo=`
+export const halo = `
 #include <logdepthbuf_pars_fragment>
 varying vec3 N,D;
 uniform vec3 sun,tint;
@@ -150,7 +179,8 @@ void main(){
  float a=exp(min(0.,h)*48.)*.4+exp(min(0.,h)*155.)*.72;
  gl_FragColor=vec4(mix(tint,vec3(.62,.93,1.),exp(min(0.,h)*190.))*a*strength*air,1.);
 }`
-export const finish=`
+export const finish =
+  `
 uniform sampler2D frame;
 uniform vec2 res;
 uniform float glow,exposure,contrast,warm;
@@ -160,7 +190,10 @@ uniform vec2 stellarRadii;
 uniform vec3 tints[2];
 varying vec2 vUv;
 vec3 sampleScene(vec2 uv){return texture(frame,uv).rgb;}
-`+noise+lens+`
+` +
+  noise +
+  lens +
+  `
 void main(){
  vec2 uv=vUv,ratio=vec2(res.x/res.y,1.);
  vec3 color=sampleScene(uv);
@@ -208,11 +241,14 @@ void main(){
  gl_FragColor=vec4(color,1.);
 }`
 
-export const rings=`
+export const rings =
+  `
 #include <logdepthbuf_pars_fragment>
 varying vec3 P;
 uniform vec3 tint,localSun;
-`+noise+`
+` +
+  noise +
+  `
 void main(){
  #include <logdepthbuf_fragment>
  float r=length(P.xy);

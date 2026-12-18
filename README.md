@@ -76,7 +76,8 @@ See [progress and known limitations](PROGRESS.md) and the [roadmap](ROADMAP.md).
 ## Development
 
 - `npm test` runs the deterministic TypeScript checks.
-- With the development server running, `node tests/editor.mjs`, `node tests/handles.mjs`, `node tests/workflow.mjs` and `node tests/flight.mjs` exercise live browser controls. Playwright defaults to installed Microsoft Edge. Use the URL environment variable to target a different local port.
+- With the development server running, `npm run check:browser` runs the editor, handles, workflow, flight, tools and detail scripts. Run a single check with a command like `node tests/tools.mjs`. Playwright defaults to installed Microsoft Edge. Set the URL environment variable to target a different local port.
 - `node tests/gallery.mjs` recaptures scenario previews and screenshots. Run against the production preview to avoid Vite live reload while writing assets. `node tests/hole.mjs` and `node tests/impact.mjs` capture special effects. `node tests/bench.mjs` measures browser animation callbacks.
 - For Firefox install its Playwright binary with `npx playwright install firefox` and set FIREFOX to 1. Browser automation rewrites capture files in the project.
+- From a Git checkout on Windows, `tests/package.ps1` packages the tracked working files and production build. It checks each ZIP entry against the original file using SHA-256 and leaves existing archives untouched.
 - Rendering lives in `view.ts`, `shaders.ts` and `hole.ts`. Physics, history and forecasts are in `physics.ts` and `forecast.worker.ts`. Interaction lives in `camera.ts`, `editor.ts` and `main.ts`. The remaining modules handle generation, effects, panels, storage and audio.

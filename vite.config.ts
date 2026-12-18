@@ -1,2 +1,2 @@
-import {defineConfig} from 'vite'
-export default defineConfig({base:'./',build:{chunkSizeWarningLimit:900}})
+import { defineConfig } from 'vite'
+export default defineConfig({ base: './', build: { chunkSizeWarningLimit: 900 } })

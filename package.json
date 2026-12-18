@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "capture": "node tests/gallery.mjs",
-    "check:browser": "node tests/editor.mjs && node tests/handles.mjs && node tests/workflow.mjs && node tests/flight.mjs",
+    "check:browser": "node tests/editor.mjs && node tests/handles.mjs && node tests/workflow.mjs && node tests/flight.mjs && node tests/tools.mjs && node tests/detail.mjs",
     "benchmark": "node tests/bench.mjs"
   },
   "keywords": [],

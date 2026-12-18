@@ -1,19 +1,29 @@
-import {Body,G,SOL,X,Z,empty} from './model'
-import {make} from './systems'
-export const schwarzschild=(mass:number)=>2*G*mass/299792.458**2
-export function collapse(b:Body){
- b.kind='hole';b.radius=schwarzschild(b.mass);b.scale.identity();b.lum=0;b.spin=1;b.rings=false
- b.composition='Event horizon';b.temperature=12000;b.accretion=1
+import { Body, G, SOL, X, Z, empty } from './model'
+import { make } from './systems'
+export const schwarzschild = (mass: number) => (2 * G * mass) / 299792.458 ** 2
+export function collapse(b: Body) {
+  b.kind = 'hole'
+  b.radius = schwarzschild(b.mass)
+  b.scale.identity()
+  b.lum = 0
+  b.spin = 1
+  b.rings = false
+  b.composition = 'Event horizon'
+  b.temperature = 12000
+  b.accretion = 1
 }
-export function eventHorizon(){
- const u=empty('Event Horizon')
- const b=make(15);b.name='Nyx A*';b.mass=3.6e6*SOL;collapse(b)
- b.q.setFromAxisAngle(Z,-.16).multiply(b.q.clone().setFromAxisAngle(X,.12))
- u.bodies=[b]
- return u
+export function eventHorizon() {
+  const u = empty('Event Horizon')
+  const b = make(15)
+  b.name = 'Nyx A*'
+  b.mass = 3.6e6 * SOL
+  collapse(b)
+  b.q.setFromAxisAngle(Z, -0.16).multiply(b.q.clone().setFromAxisAngle(X, 0.12))
+  u.bodies = [b]
+  return u
 }
 // Screen-space thin lens and two stylized images of a luminous Keplerian disc.
-export const lens=`
+export const lens = `
 uniform vec4 hole;
 uniform vec3 normalView;
 uniform vec4 disk;
@@ -64,6 +74,6 @@ vec3 blackHole(vec2 uv,vec2 ratio,vec3 base){
  return c;
 }`
 
-export function tidalLimit(hole:Body,b:Body){
- return b.radius*Math.cbrt(2*hole.mass/b.mass)
+export function tidalLimit(hole: Body, b: Body) {
+  return b.radius * Math.cbrt((2 * hole.mass) / b.mass)
 }
