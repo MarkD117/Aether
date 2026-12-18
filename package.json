@@ -1,13 +1,15 @@
 {
   "name": "aether",
   "version": "1.0.0",
-  "description": "",
+  "description": "AETHER, an interactive WebGL2 universe sandbox",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "capture": "node tests/capture.mjs"
+    "capture": "node tests/gallery.mjs",
+    "check:browser": "node tests/editor.mjs && node tests/handles.mjs && node tests/workflow.mjs && node tests/flight.mjs",
+    "benchmark": "node tests/bench.mjs"
   },
   "keywords": [],
   "author": "",
@@ -22,10 +24,11 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   },
   "type": "module",
-  "private": "true"
+  "private": true
 }

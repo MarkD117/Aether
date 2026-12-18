@@ -1,5 +1,5 @@
 import {Quaternion,Vector3,Matrix4} from 'three'
-import {Body,Universe,V,X,Y,Z,rad,clamp,radius} from './model'
+import {Body,Universe,V,Y,Z,clamp,radius} from './model'
 import {camera,eye,settings,ray} from './view'
 export const modes=['Free flight','Orbit','Follow','Cinematic','Surface','Object relative','Collision tracking']
 export class Pilot{
@@ -71,6 +71,10 @@ export class Pilot{
  }
  this.last=b?.pos.clone();this.orientation=b?.q.clone()
  if(this.mode===3)this.mouse(dt*9,0,0)
+ if(this.mode===2&&b&&!this.goal){
+ const targetRotation=new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(eye,b.pos,Y.clone().applyQuaternion(camera.quaternion)))
+ camera.quaternion.slerp(targetRotation,1-Math.exp(-dt*7))
+ }
  if(this.mode===6&&u.bodies.length>1){
  const [a,c]=u.bodies
  this.pivot.copy(a.pos).lerp(c.pos,c.fragment?0:.5);camera.lookAt(this.pivot.clone().sub(eye))
@@ -87,5 +91,35 @@ export class Pilot{
  v.applyQuaternion(camera.quaternion).multiplyScalar(this.distance(u)*this.speed*(held('shift')?3.5:.6))
  this.velocity.lerp(v,settings.inertia?1-Math.exp(-dt*11):1)
  eye.addScaledVector(this.velocity,dt)
+ }
+}
+
+type Key={p:Vector3,q:Quaternion,fov:number}
+export class Sequence{
+ keys:Key[]=[]
+ path=-1
+ elapsed=0
+ capture(){return {p:eye.clone(),q:camera.quaternion.clone(),fov:settings.fov}}
+ clear(){this.keys=[];this.path=-1}
+ play(path:number){this.elapsed=0;this.path=path}
+ update(dt:number,pilot:Pilot,u:Universe){
+ if(this.path<0)return
+ this.elapsed+=dt
+ const f=this.elapsed/6,index=Math.floor(f)
+ if(this.path===6){
+ const a=this.keys[index],b=this.keys[index+1]
+ if(!b){this.path=-1;return}
+ const t=.5-.5*Math.cos((f-index)*Math.PI)
+ eye.lerpVectors(a.p,b.p,t);camera.quaternion.slerpQuaternions(a.q,b.q,t)
+ settings.fov=a.fov+(b.fov-a.fov)*t
+ }else if(this.path===0)pilot.mouse(dt*12,-dt*1.25,0)
+ else if(this.path===1)pilot.mouse(dt*38,dt*4,0)
+ else if(this.path===2)eye.addScaledVector(Z.clone().applyQuaternion(camera.quaternion),-pilot.distance(u)*dt*.22)
+ else if(this.path===3||this.path===5){
+ const o=u.bodies.find(b=>b.id===pilot.target),r=o?radius(o)*1.03:0
+ const v=eye.sub(pilot.pivot)
+ const next=(v.length()-r)*Math.exp((this.path===3?-.17:.28)*dt)+r
+ v.setLength(next).add(pilot.pivot)
+ }else if(this.path===4)pilot.mode=6
  }
 }

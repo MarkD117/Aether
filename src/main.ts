@@ -1,18 +1,22 @@
 import './style.css'
+import {Sequence} from './camera'
+import {mix,audioStart,volumes,ambience,tone} from './sound'
+import {quality,preferences,photography,savePanel,loadPanel} from './panels'
+import {encode,decode,decodeBody,download,loadSlots,Slot,saveSlot,thumbnail} from './storage'
 import {Quaternion} from 'three'
-import {scene,scenarios,generate,environment,saturn,twin,belt} from './scenarios'
+import {scene,scenarios,generate,environment,saturn,twin} from './scenarios'
 import {burst,particleCount} from './view'
 import {impact,detect,collide,nova,eject,dynamics} from './events'
 import {eventHorizon,collapse,schwarzschild} from './hole'
-import {Body,Universe,sample,empty,V,Y,Z,X,axes,G,radius,rad,DAY,AU,clamp} from './model'
-import {camera,eye,draw,opening,overlay,pick,project,units,ctx,size,settings,calls,canvas} from './view'
+import {Body,Universe,sample,empty,V,Y,Z,X,G,radius,rad,AU,clamp} from './model'
+import {camera,eye,draw,opening,overlay,pick,project,units,size,settings,calls,canvas} from './view'
 import {home} from './home'
-import {elements,Timeline,copy,cloneBody,evolve,merge,orbit,reference,center,predict} from './physics'
-import {modes,Pilot} from './camera'
+import {contact,elements,Timeline,copy,cloneBody,evolve,orbit,reference,center,predict} from './physics'
+import {Pilot} from './camera'
 import {Editor,tools,names,guides,references,line,dot,label,path,arrow,onPlane,ring} from './editor'
-import {nearEarth,solar,make} from './systems'
-import {hud,inspector,info,dialog,controls,field,action,options,library,html,overlays,orbital,number,val,fmt,rates,select} from './ui'
-import {btn,icon} from './icons'
+import {nearEarth,make} from './systems'
+import {hud,inspector,info,dialog,controls,field,action,library,overlays,orbital,number,val,fmt,rates} from './ui'
+import {icon} from './icons'
 const ui=document.querySelector<HTMLElement>('#ui')!
 const stage=document.querySelector('main')!
 const el=(id:string)=>document.getElementById(id)
@@ -25,6 +29,13 @@ let selected='',collapsed=false,tab=0,comparison=false,tool='select',paused=fals
 let ghost:Body|undefined,measure='',measurement='',editInput=false
 let replay:Universe|undefined,slowing=false
 let fps=0,achieved=0,steps=0,perSecond=0,limited=false
+const sequence=new Sequence()
+const presets:Body[]=[]
+try{for(const entry of JSON.parse(localStorage.getItem('aether-presets')||'[]'))presets.push(decodeBody(entry))}catch{toast('Saved presets unavailable')}
+let brush:{parent:Body,origin:Universe,x:number,y:number}|undefined
+let slots:Slot[]=[],roll=0
+window.addEventListener('pointerdown',audioStart)
+window.addEventListener('keydown',audioStart)
 const time=new Timeline(),ed=new Editor(),pilot=new Pilot()
 const selectedBody=()=>u.bodies.find(b=>b.id===selected)
 const worker=new Worker(new URL('./forecast.worker.ts',import.meta.url),{type:'module'})
@@ -33,7 +44,8 @@ worker.onmessage=e=>{busy=false;if(e.data.version===version)forecast=e.data}
 function dirty(){version++;forecast=undefined;lastPrediction=0}
 function prediction(b:Body,now:number){
  if(!busy&&now-lastPrediction>(ed.active||ghost?32:230)){
- busy=true;lastPrediction=now;worker.postMessage({id:b.id,u:ghost?{...u,bodies:[...u.bodies,b]}:u,version})
+ busy=true;lastPrediction=now;const bodies=(ghost?[...u.bodies,b]:u.bodies).map(o=>({...o,q:{x:o.q.x,y:o.q.y,z:o.q.z,w:o.q.w}}))
+ worker.postMessage({id:b.id,u:{...u,bodies},version})
  }
  if(forecast?.id===b.id){
  const pts=forecast.points;pts.splice(0,3,...b.pos.toArray())
@@ -59,11 +71,12 @@ function choose(b?:Body,t=0){
 }
 function mode(k:string,armed=false){
  if(!selectedBody()){toast('Select an object first');return}
- if(ed.drag)return
+ if(ed.drag||brush)return
  ed.set(k,armed);tab=1;collapsed=false;tool='edit';render()
 }
 function begin(state:Universe,at=V(11800,6200,23400),look=state.bodies[0]?.pos||V(),id=state.bodies[0]?.id||'',speed=1,cam=1){
  menu=hidden=intro=paused=reverse=stats=false;panel='';stage.className='';rate=speed;u=state
+ sequence.clear();ambience(u.bodies.some(o=>o.kind==='hole'))
  burst();replay=undefined;slowing=false
  measurement=measure='';time.reset(u);pilot.set(u,at,look,id,cam);choose()
 }
@@ -78,21 +91,73 @@ function commit(before:Universe){
 function edit(fn:()=>void){const before=copy(u);fn();commit(before)}
 function remove(b:Body){edit(()=>u.bodies.splice(u.bodies.indexOf(b),1));choose()}
 function cancel(){
+ if(brush){const before=brush.origin;brush=undefined;restore(before);return}
  if(ed.drag){const snap=ed.drag.snapshot;ed.drag=undefined;restore(snap);return}
- if(ghost||tool!=='select'||ed.mode){choose(selectedBody());return}
- if(hidden){hidden=false;render();return}
  if(panel){modal();return}
+ if(hidden){hidden=false;sequence.path=-1;render();return}
+ if(ghost||tool!=='select'||ed.mode){choose(selectedBody());return}
  if(!menu)dispatch('pauseMenu')
  else skip()
 }
 function skip(){intro=false;stage.className='';start=performance.now()-4000;render()}
+function snapshot(){
+ return encode(u,{eye:eye.toArray(),rotation:camera.quaternion.toArray(),pivot:pilot.pivot.toArray(),target:pilot.target,mode:pilot.mode,fov:settings.fov,rate,paused})
+}
+function openSave(text:string){
+ try{
+ const {state,view}=decode(text)
+ settings.fov=view.fov
+ begin(state,V().fromArray(view.eye),V().fromArray(view.pivot),view.target,view.rate,view.mode)
+ camera.quaternion.fromArray(view.rotation)
+ pilot.pivot.fromArray(view.pivot);paused=view.paused;toast('Universe loaded')
+ }catch{toast('Invalid or incompatible AETHER file')}
+}
+async function save(auto=false){
+ try{
+ const text=snapshot()
+ decode(text)
+ await saveSlot({id:auto?'auto':crypto.randomUUID(),date:Date.now(),text,name:u.name,image:thumbnail(canvas)})
+ if(!auto){modal();toast('Universe saved')}
+ }catch{toast('Could not save this universe. Try a JSON export.')}
+}
+setInterval(()=>{if(!menu&&!brush&&!ed.active&&!ghost&&!panel&&!reverse&&!editInput)void save(true)},60000)
+async function showSaves(){
+ try{slots=await loadSlots()}catch{slots=[];toast('Browser storage unavailable. JSON import is still available.')}
+ modal(loadPanel(slots))
+}
+function photo(){roll=0;modal(photography(rate,sequence.keys.length))}
 function dispatch(a:string){
  const b=selectedBody()
  const [act,arg]=a.split('-'),n=Number(arg)
- if(ed.drag){cancel();return}
+ if(ed.drag||brush){cancel();return}
  switch(act){
+ case 'settings':modal(preferences());break
+ case 'save':modal(savePanel(u.name,u.seed));break
+ case 'write':case 'export':{
+ const name=input('saveName').value.trim()
+ if(name)u.name=name
+ if(a==='write')void save()
+ else download(new Blob([snapshot()],{type:'application/json'}),'AETHER.json')
+ break}
+ case 'load':void showSaves();break
+ case 'read':openSave(slots[n].text);break
+ case 'import':input('import').click();break
+ case 'photo':photo();break
+ case 'keyframe':sequence.keys.push(sequence.capture());photo();break
+ case 'clearpath':sequence.clear();photo();break
+ case 'hide':case 'flyby':case 'playpath':{
+ const path=act==='playpath'?6:act==='flyby'?+input('flyby').value:-1
+ if(path>=0)sequence.play(path)
+ if(path===6)pilot.mode=0
+ if(b&&path>=0&&path<6)pilot.track(u,b.id,1)
+ hidden=true;setText('toast','');modal();break}
+ case 'png':{
+ const width=[canvas.width,2560,3840][+input('pixels').value]
+ draw(u,(performance.now()-start)/1000,false,width/innerWidth)
+ canvas.toBlob(file=>{if(file)download(file,'AETHER.png');else toast('PNG export unavailable')},'image/png')
+ break}
  case 'impact':begin(impact(),V(3000,3800,44000),V(),'',3,6);break
- case 'explode':if(b){const r=radius(b);replay=copy(u);edit(()=>{if(b.kind==='star')nova(u,b);else{eject(u,b,.91,6);b.kind='lava';b.temperature=2500}});burst(b,r,u.time);modal()}break
+ case 'explode':if(b){const r=radius(b);replay=copy(u);edit(()=>{if(b.kind==='star')nova(u,b);else{eject(u,b,.91,6);b.kind='lava';b.temperature=2500}});burst(b,r,u.time);tone(true);modal()}break
  case 'replay':if(replay){panel='';burst();restore(copy(replay));paused=false}break
  case 'horizon':{const h=eventHorizon();begin(h,V(0,0,h.bodies[0].radius*7.7));break}
  case 'event':modal(dialog('Trigger event',(replay?action('replay','Replay last encounter','Rewind'):'')+(b?'<div class="form">'+action('explode',b.kind==='star'?'Trigger supernova':'Explode','Zap')+action('collapseHole','Convert to black hole','CircleDot')+'</div>':'Select an object first.')));break
@@ -105,10 +170,10 @@ function dispatch(a:string){
  case 'random':case 'blank':{const seed=+input('newSeed').value||0;const state=act==='random'?generate(seed):empty('Genesis',seed);state.name=input('newName').value||state.name;begin(state,act==='random'?V(0,AU*3,AU*6):V(24000,20000,60000),V(),'',act==='random'?6:1);break}
  case 'solar':begin(...scene(0));break
  case 'close':modal();break
- case 'mute':silent=!silent;render();break
+ case 'mute':mix.silent=silent=!silent;audioStart();volumes();render();break
  case 'fullscreen':void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Fullscreen unavailable'));break
  case 'controls':modal(controls);break
- case 'home':menu=true;camera.clearViewOffset();u=sample();slide=0;modal();break
+ case 'home':burst();ghost=undefined;ed.reset();ambience(false);menu=true;camera.clearViewOffset();u=sample();slide=0;modal();break
  case 'pauseMenu':modal(dialog('Simulation paused','<div class="form">'+action('close','Resume','Play','accent')+action('controls','Controls','Keyboard')+action('settings','Settings','Settings2')+action('home','Main menu','Orbit')+'</div>'));break
  case 'stats':stats=!stats;render();break
  case 'play':if(reverse){reverse=false;paused=false}else paused=!paused;ed.armed=false;break
@@ -121,7 +186,21 @@ function dispatch(a:string){
  case 'edit':if(b)mode('g');else{tool='edit';toast('Select a body to transform');render()}break
  case 'delete':case 'measure':measure=a==='measure'?selected:'';measurement='';tool=a;render();break
  case 'remove':if(b)remove(b);break
- case 'add':case 'launch':modal(library(a==='launch'));break
+ case 'add':case 'launch':modal(library(a==='launch',presets,!!b));break
+ case 'preset':if(b){
+ const o=cloneBody(b)
+ try{presets.unshift(o);presets.splice(24);localStorage.setItem('aether-presets',JSON.stringify(presets.map(o=>({...o,pos:o.pos.toArray(),vel:o.vel.toArray(),q:o.q.toArray(),scale:o.scale.toArray()}))))
+ toast('Preset saved in Add object')}catch{toast('Preset available for this session')}
+ }break
+ case 'firepreset':case 'placepreset':ghost=cloneBody(presets[n]);ghost.id=crypto.randomUUID();ghost.vel.setScalar(0);tool=act==='firepreset'?'shoot':'spawn';ghost.pos.copy(pilot.pivot);ed.reset();selected='';dirty();modal();break
+ case 'paint':if(b){ed.reset();tab=0;tool='paint';modal()}break
+ case 'cloneSystem':{
+ if(u.bodies.length*2>dynamics.max)return toast('Increase the body limit in Settings first')
+ const c=center(u.bodies),dist=Math.max(...u.bodies.map(o=>o.pos.distanceTo(c.pos)+radius(o)))*2.65
+ const delta=X.clone().applyQuaternion(camera.quaternion).multiplyScalar(dist)
+ edit(()=>u.bodies.push(...u.bodies.map(b=>{const o=cloneBody(b);o.id=crypto.randomUUID();o.name+=' II';o.pos.add(delta);return o})))
+ pilot.set(u,c.pos.clone().addScaledVector(delta,.5).addScaledVector(Z.clone().applyQuaternion(camera.quaternion),dist*2.7),c.pos.clone().addScaledVector(delta,.5))
+ modal();break}
  case 'spawn':case 'shoot':ghost=make(n,Math.floor(Math.random()*10000));tool=act;ghost.pos.copy(pilot.pivot);ed.reset();selected='';dirty();modal();break
  case 'collapse':case 'expand':collapsed=a==='collapse';render();break
  case 'units':comparison=!comparison;refreshInspector();break
@@ -130,7 +209,7 @@ function dispatch(a:string){
  case 'local':ed.local=!ed.local;refreshInspector();break
  case 'axis':ed.lock=ed.lock===arg?'':arg;refreshInspector();break
  case 'focus':case 'follow':if(b){pilot.focus(u,b,undefined,a==='focus'?1:2);render()}break
- case 'duplicate':if(b){const o=cloneBody(b);o.id=crypto.randomUUID();o.name+=' II';o.pos.x+=radius(b)*2.5;edit(()=>u.bodies.push(o));choose(o,1)}break
+ case 'duplicate':if(u.bodies.length>=dynamics.max)return toast('Body limit reached');if(b){const o=cloneBody(b);o.id=crypto.randomUUID();o.name+=' II';o.pos.x+=radius(b)*2.5;edit(()=>u.bodies.push(o));choose(o,1)}break
  case 'guides':modal(overlays());break
  case 'orbit':if(b)modal(orbital(u,b));break
  case 'applyOrbit':if(b){
@@ -140,7 +219,7 @@ function dispatch(a:string){
  }break
  case 'gravity':modal(dialog('Gravity','<div class="form">'+field('Newtonian multiplier','gravity',u.gravity,'number',0,100000)+action('attractor','Add fixed attractor','Magnet')+'</div>'));break
  case 'attractor':dispatch('spawn-15');ghost!.frozen=true;ghost!.name='Attractor';break
- case 'list':modal(dialog('System objects','<div class="form">'+(u.bodies.map((o,i)=>action('find-'+i,o.name,'CircleDot')).join('')||'Empty universe')+action('add','Add object','Plus','accent')+'</div>'));break
+ case 'list':modal(dialog('System objects','<div class="form">'+(u.bodies.map((o,i)=>action('find-'+i,o.name,'CircleDot')).join('')||'Empty universe')+(u.bodies.length?action('cloneSystem','Duplicate system','Copy'):'')+action('add','Add object','Plus','accent')+'</div>'));break
  case 'find':panel='';choose(u.bodies[n]);pilot.focus(u,u.bodies[n]);break
  }
 }
@@ -148,33 +227,87 @@ ui.onclick=e=>{
  const t=e.target as HTMLElement
  if(t.classList.contains('shade'))modal()
  const a=t.closest<HTMLElement>('[data-a]')?.dataset.a
- if(a)dispatch(a)
+ if(a){dispatch(a);if(a!=='mute')tone()}
+}
+let numberEdit:{before:Universe,id:string}|undefined
+function previewNumber(t:HTMLInputElement){
+ const b=selectedBody()
+ if(!b||!(t.id.startsWith('coord')||t.id.startsWith('b-'))||!['number','range'].includes(t.type))return
+ if(!numberEdit)numberEdit={before:copy(u),id:t.id}
+ editInput=true
+ if(t.value===''||!t.validity.valid)return
+ const value=+t.value
+ if(!Number.isFinite(value)||Math.abs(value)>1e40)return
+ const initial=numberEdit.before.bodies.find(o=>o.id===b.id)!
+ if(t.id.startsWith('coord')){
+ b.scale.copy(initial.scale)
+ ed.write(b,ed.values(initial).setComponent(+t.id.at(-1)!,value))
+ }else{
+ const key=t.id.slice(2)
+ Object.assign(b,{[key]:value})
+ if(b.kind==='hole'&&key==='mass')b.radius=schwarzschild(b.mass)
+ }
+ lastPrediction=0
 }
 ui.addEventListener('focusin',e=>{const t=e.target as HTMLInputElement;if(t.matches('input[type=number],input[type=text]')){editInput=true;pilot.keys.clear()}})
 ui.addEventListener('focusout',()=>{editInput=false})
 ui.oninput=e=>{
  const t=e.target as HTMLInputElement
+ previewNumber(t)
  if(t.id==='timeline'){paused=true;reverse=false;u=time.seek(+t.value);dirty();pilot.track(u,pilot.target,pilot.mode);refreshInspector()}
- if(t.id==='sensitivity')ed.sensitivity=+t.value
+ if(t.id==='roll'){camera.rotateZ((+t.value-roll)*rad);roll=+t.value}
+ if(t.id.startsWith('set-')&&t.type==='range'){
+ Object.assign(settings,{[t.id.slice(4)]:+t.value})
+ if(el('quality'))input('quality').value='4'
+ }
+ if(t.id==='sensitivity'){ed.sensitivity=+t.value;t.title=ed.sensitivity.toFixed(2)+'×'}
 }
 ui.onchange=e=>{
  const t=e.target as HTMLInputElement,[type,key]=t.id.split('-'),b=selectedBody()
+ if(t.dataset.discard)return
  const v=t.type==='checkbox'?t.checked:t.type==='text'||t.type==='color'?t.value:+t.value
+ if(numberEdit&&numberEdit.id===t.id){
+ const before=numberEdit.before
+ numberEdit=undefined;editInput=false;ed.armed=false
+ if(!t.validity.valid||!t.value||Math.abs(+t.value)>1e40){
+ u=before;dirty();toast('Value outside the valid range');refreshInspector();return
+ }
+ if(type==='b'&&b&&!b.overrides.includes(key))b.overrides.push(key)
+ commit(before);return
+ }
  if(!t.checkValidity()||t.type==='number'&&!t.value){toast('Value outside the valid range');refreshInspector();return}
- if(type==='rate')rate=+v
- if(type==='cam'){const o=b||u.bodies.find(o=>o.id===pilot.target)||u.bodies[0];pilot.track(u,o?.id||'',+v)}
+ if(type==='import'){
+ const file=t.files?.[0]
+ if(file&&file.size<5e6)void file.text().then(openSave).catch(()=>toast('Unreadable file'))
+ else toast('Choose an AETHER JSON file under 5 MB')
+ t.value=''
+ }
+ if(type==='quality'&&+v<4){Object.assign(settings,quality[+v]);modal(preferences())}
+ if(type==='mix'){Object.assign(mix,{[key]:v});silent=mix.silent;audioStart();volumes()}
+ if(type==='dyn')Object.assign(dynamics,{[key]:v})
+ if(type==='rate'||type==='photoRate'){rate=+v;t.blur()}
+ if(type==='cam'){t.blur();const o=b||u.bodies.find(o=>o.id===pilot.target)||u.bodies[0];pilot.track(u,o?.id||'',+v)}
  if(type==='gravity')edit(()=>u.gravity=+v)
  if(type==='guide')Object.assign(guides,{[key]:v})
  if(type==='set')Object.assign(settings,{[key]:v})
  if(type==='b'&&b)edit(()=>{Object.assign(b,{[key]:v});if(b.kind==='hole'&&key==='mass')b.radius=schwarzschild(b.mass);if(!b.overrides.includes(key))b.overrides.push(key)})
- if(type.startsWith('coord')&&b)edit(()=>ed.write(b,ed.values(b).setComponent(+type.at(-1)!,+v)))
+ if(type.startsWith('coord')&&b){ed.armed=false;edit(()=>ed.write(b,ed.values(b).setComponent(+type.at(-1)!,+v)))}
  if(!document.contains(t))editInput=false
 }
 window.onkeydown=e=>{
  const k=e.key.toLowerCase(),target=e.target as HTMLElement
- if(k==='escape'){e.preventDefault();target.blur();cancel();return}
+ if(k==='escape'){
+ e.preventDefault()
+ if(numberEdit){
+ const before=numberEdit.before
+ target.dataset.discard='true'
+ target.blur()
+ u=before;numberEdit=undefined;editInput=false;ed.armed=false;dirty();refreshInspector();return
+ }
+ target.blur();cancel();return
+ }
  if(target.matches('input,select')){
- if(k==='enter')target.blur()
+ if(k==='enter'||k==='tab')target.blur()
  if(!target.matches('[type=range],[type=checkbox]'))return
  }
  if(panel)return
@@ -182,9 +315,9 @@ window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey){
  if(k==='z'||k==='y'){e.preventDefault();dispatch(k==='y'||e.shiftKey?'redo':'undo')}return
  }
- if(e.repeat)return
+ if(e.repeat||brush)return
  if(k===' '){e.preventDefault();dispatch('play')}
- else if(k==='h'){hidden=!hidden;if(hidden)setText('toast','');render()}
+ else if(k==='h'){hidden=!hidden;if(!hidden)sequence.path=-1;if(hidden)setText('toast','');render()}
  else if(k==='f'&&selectedBody())dispatch('follow')
  else if(k==='delete')dispatch('remove')
  else if(selectedBody()&&tools.includes(k)&&pilot.pointer!==2)mode(k,true)
@@ -193,13 +326,24 @@ window.onkeydown=e=>{
  }else pilot.keys.add(k)
 }
 window.onkeyup=e=>pilot.keys.delete(e.key.toLowerCase())
-window.onblur=()=>{pilot.keys.clear();if(ed.drag)cancel();pointer=null;pilot.pointer=-1}
+window.onblur=()=>{pilot.keys.clear();if(ed.drag||brush)cancel();pointer=null;pilot.pointer=-1}
 overlay.oncontextmenu=e=>e.preventDefault()
 let pointer:{x:number,y:number,moved:boolean}|null=null
 function place(x:number,y:number){
  const origin=pilot.pivot.clone()
  if(origin.distanceTo(eye)<1)origin.addScaledVector(Z.clone().applyQuaternion(camera.quaternion),-60000)
  return onPlane(x,y,origin,Z.clone().applyQuaternion(camera.quaternion))
+}
+function paint(x:number,y:number){
+ if(!brush||u.bodies.length>=dynamics.max||Math.hypot(x-brush.x,y-brush.y)<13)return
+ const b=brush.parent,n=Z.clone().applyQuaternion(camera.quaternion)
+ const pos=onPlane(x,y,b.pos,n),d=pos.distanceTo(b.pos)
+ if(d<radius(b)+100)return
+ const o=make(13,u.bodies.length)
+ o.name='Rock '+u.bodies.length;o.pos.copy(pos)
+ const tangent=n.cross(pos.sub(b.pos)).normalize()
+ o.vel.copy(b.vel).addScaledVector(tangent,Math.sqrt(u.gravity*G*b.mass/d))
+ u.bodies.push(o);brush.x=x;brush.y=y
 }
 overlay.onpointerdown=e=>{
  if(menu||panel||pointer)return
@@ -208,11 +352,13 @@ overlay.onpointerdown=e=>{
  if(e.button!==0)return
  if(ghost){ghost.pos.copy(place(x,y));return}
  const b=selectedBody(),key=ed.hit(x,y)
+ if(b&&tool==='paint'){brush={parent:b,origin:copy(u),x:Infinity,y:Infinity};paint(x,y);return}
  if(!hidden&&b&&ed.mode&&(key||ed.armed||ed.lock||pick(u,x,y)===b))ed.begin(u,b,x,y,key||'free')
 }
 overlay.onpointermove=e=>{
  if(menu||panel)return
  const x=e.clientX,y=e.clientY,b=selectedBody()
+ if(brush){paint(x,y);return}
  if(ghost&&(!pointer||pilot.pointer===0)){
  if(!pointer||tool==='spawn')ghost.pos.copy(place(x,y))
  else ghost.vel.copy(place(x,y)).sub(ghost.pos).multiplyScalar(1/(units(project(ghost.pos).z)*7))
@@ -226,10 +372,11 @@ overlay.onpointermove=e=>{
 overlay.onpointerup=e=>{
  const p=pointer;pointer=null;pilot.pointer=-1
  if(!p||menu||panel)return
+ if(brush){commit(brush.origin);brush=undefined;choose(selectedBody());return}
  if(ed.drag){const before=ed.drag.snapshot;ed.drag=undefined;commit(before);return}
  if(e.button!==0)return
  if(ghost&&u.bodies.length>=dynamics.max){toast('Body limit reached');choose();return}
- if(ghost){const o=ghost;edit(()=>u.bodies.push(o));choose(o,1);return}
+ if(ghost){const o=ghost;if(u.bodies.some(other=>contact(o,other))){paused=true;toast('Overlapping placement · move or resume for impact')}edit(()=>u.bodies.push(o));choose(o,1);return}
  if(p.moved)return
  const b=pick(u,e.clientX,e.clientY)
  if(tool==='measure'&&b){
@@ -240,8 +387,8 @@ overlay.onpointerup=e=>{
  else {const t=tool==='edit'&&b?1:0;choose(b,t);if(b&&e.detail===2)pilot.focus(u,b)}
 }
 overlay.ondblclick=e=>{const b=pick(u,e.clientX,e.clientY);if(b){choose(b);pilot.focus(u,b)}}
-overlay.onpointercancel=()=>{pointer=null;pilot.pointer=-1;if(ed.drag)cancel()}
-overlay.onwheel=e=>{e.preventDefault();if(!menu&&!panel&&!ed.drag)pilot.wheel(e,u)}
+overlay.onpointercancel=()=>{pointer=null;pilot.pointer=-1;if(ed.drag||brush)cancel()}
+overlay.onwheel=e=>{e.preventDefault();if(!menu&&!panel&&!ed.drag&&!brush)pilot.wheel(e,u)}
 function advance(dt:number){
  const check=detect(u)
  if(check.disrupted){burst(check.disrupted,radius(check.disrupted),u.time);toast('Tidal disruption')}
@@ -250,11 +397,11 @@ function advance(dt:number){
  const r=Math.max(radius(a),radius(b)),important=!a.fragment&&!b.fragment
  if(important)replay=copy(time.frames[Math.max(0,time.index-25)]||state)
  const c=collide(a,b,state)
- if(important){if(pilot.mode===6&&c.kind!=='Grazing contact')pilot.track(u,c.body.id,2);burst(c.body,r,state.time);if(!hidden)toast(c.kind)}
+ if(important){if(pilot.mode===6&&c.kind!=='Grazing contact')pilot.track(u,c.body.id,2);burst(c.body,r,state.time);tone(true);if(!hidden)toast(c.kind)}
  })
- environment(u,result.elapsed,(o,r)=>{burst(o,r,u.time);if(!hidden)toast('Supernova')})
+ environment(u,result.elapsed,(o,r)=>{burst(o,r,u.time);tone(true);if(!hidden)toast('Supernova')})
  limited=result.limited;steps+=result.steps
- if(result.collision){dirty();if(!selectedBody())choose();else refreshInspector()}
+ if(result.collision){dirty();if(selected&&!selectedBody())choose();else refreshInspector()}
  return result.elapsed
 }
 function guidesDraw(now:number){
@@ -291,9 +438,9 @@ function guidesDraw(now:number){
  }else if(b){if(guides.prediction||ed.active)prediction(b,now);ed.paint(b)}
 }
 function live(){
- const b=selectedBody(),running=!(paused||ed.active||editInput||ghost||panel)
+ const b=selectedBody(),running=!(paused||brush||ed.active||editInput||ghost||panel)
  if(el('play')&&el('play')!.dataset.running!==String(running)){el('play')!.innerHTML=icon(running?'Pause':'Play');el('play')!.dataset.running=String(running)}
- setText('date',new Date(Date.UTC(2026,0,1)+u.time*1000).toUTCString().slice(5,25)+' UTC')
+ setText('date',u.time<2.53e11?new Date(Date.UTC(2026,0,1)+u.time*1000).toUTCString().slice(5,25)+' UTC':'T + '+number(u.time/31557600)+' yr')
  setText('achieved',running?(reverse?'Reverse':number(Math.round(achieved*10)/10)+'×'):'Paused')
  setText('distance',number(eye.distanceTo(pilot.pivot))+' km  /  '+number(pilot.velocity.length())+' km/s')
  if(el('cam')&&document.activeElement!==el('cam'))input('cam').value=String(pilot.mode)
@@ -301,7 +448,7 @@ function live(){
  if(tl&&!tl.matches(':active')){tl.max=String(Math.max(1,time.frames.length-1));tl.value=String(time.index)}
  const status=el('status')
  if(status){
- const msg=ghost?(tool==='shoot'?'Drag to launch':'Click to place')+' · '+ghost.name+' · Esc cancels':ed.active?names[tools.indexOf(ed.mode)]+' '+ed.lock.toUpperCase()+' · Physics paused':slowing?'Collision slow motion':limited?'Speed limited · close encounter stability':tool==='measure'?'Choose two bodies':tool==='delete'?'Click to delete · Esc cancels':''
+ const msg=tool==='paint'?'Drag around the selected body · Esc cancels':ghost?(tool==='shoot'?'Drag to launch':'Click to place')+' · '+ghost.name+' · Esc cancels':ed.active?names[tools.indexOf(ed.mode)]+' '+ed.lock.toUpperCase()+' · Physics paused':slowing?'Collision slow motion':limited?'Speed limited · close encounter stability':tool==='measure'?'Choose two bodies':tool==='delete'?'Click to delete · Esc cancels':''
  status.hidden=!msg;status.textContent=msg
  }
  if(b&&el('readout'))el('readout')!.innerHTML=info(u,b,comparison)
@@ -322,7 +469,7 @@ function frame(now:number){
  if(t>3.2)intro=false
  }
  else if(!panel){
- if(!paused&&!ed.active&&!editInput&&!ghost){
+ if(!paused&&!brush&&!ed.active&&!editInput&&!ghost){
  if(reverse){
  if(now-lastSnap>40){u=time.seek(time.index-1);lastSnap=now;if(!time.index){paused=true;reverse=false}dirty()}
  }else{
@@ -330,7 +477,7 @@ function frame(now:number){
  if(now-lastSnap>110){time.record(u);lastSnap=now}
  }
  }
- if(!ed.active&&!editInput&&!ghost)pilot.update(u,dt)
+ if(!brush&&!ed.active&&!editInput&&!ghost){pilot.update(u,dt);sequence.update(dt,pilot,u)}
  }
  draw(u,t,menu)
  if(!menu&&!hidden){guidesDraw(now);if(now-lastUi>90){live();lastUi=now}}

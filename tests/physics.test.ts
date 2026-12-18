@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {body,empty,AU,SOL,G,V,Y,EARTH} from '../src/model'
+import {body,empty,AU,SOL,G,V,Y} from '../src/model'
 import {forces,evolve,orbit,elements,center,predict,Timeline,copy,merge} from '../src/physics'
 function pair(){
  const u=empty(),s=body('Sol','star',SOL,696000),p=body('Earth')
@@ -85,4 +85,23 @@ test('save round trip preserves physics and camera, rejects invalid files',()=>{
  const data=JSON.parse(file);data.universe.bodies[1].mass=-1
  assert.throws(()=>decode(JSON.stringify(data)))
  assert.throws(()=>decode('{"bodies":[]}'))
+})
+
+import {resize,extents} from '../src/model'
+import {contact} from '../src/physics'
+test('world and local stretches, 3D ellipsoid contact and rotation',()=>{
+ const a=body('A','rock',1,1),b=body('B','rock',1,1)
+ a.q.setFromAxisAngle(Y,Math.PI/2)
+ resize(a,V(4,1,1),false)
+ assert.ok(extents(a,true).distanceTo(V(1,1,4))<1e-8)
+ b.pos.set(0,0,3)
+ assert.equal(contact(a,b),false)
+ b.pos.set(4.99,0,0)
+ assert.equal(contact(a,b),true)
+ a.q.identity()
+ assert.equal(contact(a,b),false)
+ b.pos.set(0,0,4)
+ assert.equal(contact(a,b),true)
+ resize(a,V(2,1,3),true)
+ assert.ok(extents(a,true).distanceTo(V(2,1,3))<1e-8)
 })

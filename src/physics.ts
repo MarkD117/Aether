@@ -1,8 +1,8 @@
-import {Vector3,Quaternion} from 'three'
-import {Body,Universe,G,Y,Z,X,V,rad,radius,DAY,clamp} from './model'
+import {Vector3,Quaternion,Matrix3} from 'three'
+import {Body,Universe,G,Y,X,V,rad,radius,shape,spherical,DAY,clamp} from './model'
 
 export function cloneBody(b:Body):Body{
- return {...b,pos:V().copy(b.pos),vel:V().copy(b.vel),scale:V().copy(b.scale),q:new Quaternion(b.q.x,b.q.y,b.q.z,b.q.w),overrides:[...b.overrides]}
+ return {...b,pos:V().copy(b.pos),vel:V().copy(b.vel),scale:new Matrix3().copy(b.scale),q:new Quaternion().copy(b.q),overrides:[...b.overrides]}
 }
 export function copy(u:Universe):Universe{return {...u,bodies:u.bodies.map(cloneBody)}}
 export function center(list:Body[]){
@@ -51,18 +51,40 @@ export function forces(u:Universe,acc:Vector3[]=u.bodies.map(()=>V())){
  return {acc,max}
 }
 export type Hit=(a:Body,b:Body,u:Universe)=>void
+// Perram-Wertheim contact function for two oriented ellipsoids.
+// The scalar maximum is one at external tangency.
+export function contact(a:Body,b:Body){
+ if(a.pos.distanceToSquared(b.pos)>(radius(a)+radius(b))**2)return false
+ if(spherical(a)&&spherical(b))return true
+ const d=b.pos.clone().sub(a.pos)
+ const tensor=(o:Body)=>{
+ const m=shape(o).multiplyScalar(o.radius)
+ return m.multiply(m.clone().transpose())
+ }
+ const A=tensor(a),B=tensor(b),m=new Matrix3()
+ function f(t:number){
+ for(let j=0;j<9;j++)m.elements[j]=t*A.elements[j]+(1-t)*B.elements[j]
+ return t*(1-t)*d.dot(d.clone().applyMatrix3(m.invert()))
+ }
+ let lo=0,hi=1
+ for(let k=0;k<34;k++){
+ const l=(2*lo+hi)/3,r=(lo+2*hi)/3
+ if(f(l)>f(r))hi=r;else lo=l
+ }
+ return f((lo+hi)/2)<=1+1e-10
+}
 export function overlaps(u:Universe):[Body,Body]|undefined{
  const list=u.bodies
  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
  const a=list[i],b=list[j]
- if(a.pos.distanceToSquared(b.pos)<=(radius(a)+radius(b))**2)return [a,b]
+ if(contact(a,b))return [a,b]
  }
 }
 export function merge(a:Body,b:Body,u:Universe){
  if(a.mass<b.mass)[a,b]=[b,a]
  const c=center([a,b])
  a.pos.copy(c.pos);a.vel.copy(c.vel)
- a.mass=c.mass;a.radius=Math.cbrt(radius(a)**3+radius(b)**3);a.scale.setScalar(1)
+ a.mass=c.mass;a.radius=Math.cbrt(a.radius**3*a.scale.determinant()+b.radius**3*b.scale.determinant());a.scale.identity()
  u.bodies.splice(u.bodies.indexOf(b),1)
  return a
 }
@@ -83,7 +105,7 @@ export function evolve(u:Universe,requested:number,limit=96,hit?:Hit,record?:(u:
  const b=list[i];if(b.frozen)continue
  b.vel.addScaledVector(field.acc[i],dt*.5)
  b.pos.addScaledVector(b.vel,dt)
- if(!record&&b.spin)b.q.multiply(rot.setFromAxisAngle(Y,dt*Math.PI/(1800*b.spin))).normalize()
+ if(Math.abs(b.spin)>1e-12)b.q.multiply(rot.setFromAxisAngle(Y,dt*Math.PI/(1800*b.spin))).normalize()
  }
  field=forces(u,field.acc)
  for(let i=0;i<list.length;i++)if(!list[i].frozen)list[i].vel.addScaledVector(field.acc[i],dt*.5)
@@ -117,7 +139,8 @@ export class Timeline{
  record(u:Universe){
  this.frames.splice(this.index+1)
  this.frames.push(copy(u))
- if(this.frames.length>Math.min(600,Math.floor(24000/(u.bodies.length||1))))this.frames.shift()
+ const excess=this.frames.length-Math.min(600,Math.floor(24000/(u.bodies.length||1)))
+ if(excess>0)this.frames.splice(0,excess)
  this.index=this.frames.length-1
  }
  commit(before:Universe,u:Universe){

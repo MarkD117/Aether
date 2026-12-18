@@ -1,5 +1,4 @@
-import {Quaternion} from 'three'
-import {Body,Universe,V,body,empty} from './model'
+import {Universe,empty,body} from './model'
 
 export type CameraState={eye:number[],rotation:number[],pivot:number[],target:string,mode:number,fov:number,rate:number,paused:boolean}
 export function encode(u:Universe,view:CameraState){
@@ -18,7 +17,7 @@ function orientation(a:unknown):a is number[]{
  return vector(a,4)&&Math.abs(Math.hypot(...a)-1)<1e-5
 }
 const kinds=['earth','rock','gas','ice','lava','star','hole','ocean','terrestrial','comet','dust']
-function decodeBody(data:Record<string,unknown>){
+export function decodeBody(data:Record<string,unknown>){
  const b=body('')
  for(const [key,base] of Object.entries(b)){
  if(typeof base==='object')continue
@@ -30,9 +29,9 @@ function decodeBody(data:Record<string,unknown>){
  }
  valid(b.id&&kinds.includes(b.kind)&&/^#[0-9a-f]{6}$/i.test(b.color))
  valid(b.mass>0&&b.radius>0&&b.radius<=1e20&&b.albedo>=0&&b.albedo<=1&&b.temperature>=0&&b.lum>=0)
- valid(vector(data.pos)&&vector(data.vel)&&vector(data.scale)&&data.scale.every(x=>x>0&&x<=1e4)&&orientation(data.q))
+ valid(vector(data.pos)&&vector(data.vel)&&vector(data.scale,9)&&data.scale.every(x=>Math.abs(x)<=2e4)&&orientation(data.q))
  valid(Array.isArray(data.overrides)&&data.overrides.every(x=>typeof x==='string'&&x.length<64))
- b.pos.fromArray(data.pos);b.vel.fromArray(data.vel);b.scale.fromArray(data.scale)
+ b.pos.fromArray(data.pos);b.vel.fromArray(data.vel);b.scale.fromArray(data.scale);valid(b.scale.determinant()>1e-12)
  b.q.fromArray(data.q);b.overrides=data.overrides
  return b
 }

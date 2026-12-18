@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {Body,Universe,V,X,Y,Z,radius,rng,rad,clamp} from './model'
+import {Body,Universe,V,X,Y,Z,radius,rng,rad,clamp,shape} from './model'
 import * as shader from './shaders'
 
-export const settings={particles:1,resolution:1,bloom:1,fov:45,exposure:1,contrast:1,warm:0,stars:1,detail:1,city:true,enhanced:true,atmosphere:1,inertia:true}
+export const settings={antialias:false,shadows:true,particles:1,resolution:1,bloom:1,fov:45,exposure:1,contrast:1,warm:0,stars:1,detail:1,city:true,enhanced:true,atmosphere:1,inertia:true}
 export const camera=new T.PerspectiveCamera(45,1,.00001,1e16)
 export const eye=V(0,0,24000)
 export const canvas=document.querySelector<HTMLCanvasElement>('#space')!
@@ -11,7 +11,7 @@ export const ctx=overlay.getContext('2d')!
 const renderer=new T.WebGLRenderer({canvas,logarithmicDepthBuffer:true,antialias:false,preserveDrawingBuffer:true})
 renderer.info.autoReset=false
 const scene=new T.Scene(),screen=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
-const target=new T.WebGLRenderTarget(1,1)
+const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType})
 const loader=new T.TextureLoader()
 const texture=(name:string)=>{
  const t=loader.load('./'+name+'.jpg')
@@ -88,16 +88,35 @@ export function size(b:Body,menu=false){
  return !menu&&settings.enhanced?Math.max(r,units(Math.max(0,-toView(b.pos).z))*Math.min(5,Math.log10(b.mass)/5)):r
 }
 export function pick(u:Universe,x:number,y:number){
- return u.bodies.map(b=>{
- const p=project(b.pos),dist=Math.hypot(p.x-x,p.y-y)
- return {b,d:dist-Math.max(9,size(b)/units(p.z)),z:p.z,dist}
- }).filter(e=>e.z>0&&e.d<0).sort((a,b)=>a.z-b.z)[0]?.b
+ const dir=ray(x,y)
+ let nearest=Infinity,hit:Body|undefined
+ for(const b of u.bodies){
+ const p=project(b.pos)
+ if(p.z<=0)continue
+ const visual=size(b)
+ if(visual/units(p.z)<9){
+ if(Math.hypot(x-p.x,y-p.y)<9&&p.z<nearest){hit=b;nearest=p.z}
+ continue
+ }
+ // Pull the camera ray back to unit-sphere coordinates. This works even
+ // when several non-uniform stretches have composed into a shear.
+ const inverse=shape(b).multiplyScalar(b.radius*visual/radius(b)).invert()
+ const origin=eye.clone().sub(b.pos).applyMatrix3(inverse)
+ const v=dir.clone().applyMatrix3(inverse)
+ const a=v.lengthSq(),d=origin.dot(v),disc=d*d-a*(origin.lengthSq()-1)
+ if(disc<0)continue
+ const t=(-d-Math.sqrt(disc))/a
+ if(t>0&&t<nearest){hit=b;nearest=t}
+ }
+ return hit
 }
 function rgb(hex:string){const c=new T.Color(hex).convertLinearToSRGB();return V(c.r,c.g,c.b)}
 export let calls=0
 export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  const dpr=pixelRatio||Math.min(devicePixelRatio,1.6)*settings.resolution
  const w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr)
+ const samples=settings.antialias&&w<=3000?4:0
+ if(target.samples!==samples){target.dispose();target.samples=samples}
  if(canvas.width!==w||canvas.height!==h){
  renderer.setSize(w,h,false);target.setSize(w,h)
  post.material.uniforms.res.value.set(w,h)
@@ -139,7 +158,7 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  if(p.z>0&&r>fx.hole.value.z){
  fx.hole.value.set(p.x/innerWidth,1-p.y/innerHeight,r,1)
  fx.normalView.value.copy(Y).applyQuaternion(o.q).applyQuaternion(inv)
- fx.disk.value.set(o.accretion,o.temperature/12000,o.jets,o.spin||1)
+ fx.disk.value.set(o.accretion,o.temperature/12000,o.jets,o.spin)
  lensBody=o
  }
  }
@@ -147,7 +166,9 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  const g=meshes.get(b.id)||create(b)
  g.visible=b!==lensBody;g.position.copy(b.pos).sub(eye)
  const r=size(b,menu),s=r/radius(b)
- g.scale.copy(b.scale).multiplyScalar(b.radius*s);g.quaternion.copy(b.q)
+ g.matrixAutoUpdate=false
+ g.matrix.setFromMatrix3(shape(b).multiplyScalar(b.radius*s)).setPosition(g.position)
+ g.matrixWorldNeedsUpdate=true
  const mesh=g.children[0] as T.Mesh<T.SphereGeometry,T.ShaderMaterial>
  const haze=g.children[1] as T.Mesh<T.SphereGeometry,T.ShaderMaterial>
  const px=r/units(g.position.length())
@@ -155,7 +176,7 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  mesh.geometry=haze.geometry=spheres[clamp(detail+(px>170&&settings.detail>1?1:0)-(settings.detail===0?1:0),0,3)]
  const m=mesh.material.uniforms
  m.time.value=time;m.kind.value=kinds.indexOf(b.kind);m.tint.value=rgb(b.color);m.seed.value=b.seed%177
- m.heat.value=b.temperature;m.cover.value=b.water;m.city.value=+settings.city;m.ringed.value=+b.rings
+ m.heat.value=b.temperature;m.cover.value=b.water;m.city.value=+settings.city;m.ringed.value=+(settings.shadows&&b.rings)
  m.axis.value=Y.clone().applyQuaternion(b.q).applyQuaternion(inv)
  m.sun.value=menu&&b.kind==='rock'?V(.75,-.42,-.75).normalize():menu&&b.kind==='gas'?V(-.76,.58,.34).normalize():menu?V(-.55,.66,-.52).normalize():sources.length?sources[0].pos.clone().sub(b.pos).normalize().applyQuaternion(inv):V(-.7,.64,.31)
  if(!menu&&sources.length&&b.kind!=='star'){
@@ -164,11 +185,11 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  }
  m.sun2.value=sources[1]?sources[1].pos.clone().sub(b.pos).normalize().applyQuaternion(inv):V()
  m.second.value=sources[1]?.68:0;m.eclipse.value=1
- m.air.value=settings.atmosphere*(['earth','terrestrial','ocean'].includes(b.kind)?1:b.kind==='gas'?.34:0)
+ m.air.value=settings.atmosphere*clamp(Math.sqrt(b.pressure),0,1.3)*(['earth','terrestrial','ocean'].includes(b.kind)?1:b.kind==='gas'?.34:0)
  const ring=g.children[2] as T.Mesh<T.RingGeometry,T.ShaderMaterial>
  ring.visible=b.rings
  if(b.rings)ring.material.uniforms.localSun.value.copy(m.sun.value).applyQuaternion(camera.quaternion).applyQuaternion(b.q.clone().invert())
- if(!menu&&sources.length&&b.kind!=='star'){
+ if(settings.shadows&&!menu&&sources.length&&b.kind!=='star'){
  const d=sources[0].pos.clone().sub(b.pos),l=d.length();d.normalize()
  for(const o of u.bodies)if(o!==b&&o!==sources[0]){
  const dp=o.pos.clone().sub(b.pos),t=dp.dot(d)

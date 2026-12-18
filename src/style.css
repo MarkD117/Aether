@@ -143,3 +143,14 @@ kbd{font:11px var(--mono);padding:3px 6px;background:#95c7ff10;border:1px solid 
 .scenelist span{color:#adc1d4;font-size:12px}
 .scenelist i{color:var(--cyan);font:11px var(--mono);margin-right:8px}
 @media(max-width:750px){.scenelist{grid-template-columns:repeat(2,1fr)}}
+
+.slot{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+.slot img{border-radius:5px}
+.shade:has(.photo){background:none;backdrop-filter:none;justify-content:end;padding-right:2vw}
+.dialog.photo{max-width:min(350px,95vw);padding:19px}
+.photo .action{padding:9px}
+.photo input[type=range]{width:130px}
+.photo select{max-width:170px}
+input[type=range]{touch-action:none}
+.dialog .form>.line{min-height:26px}
+.dialog select{max-width:205px}

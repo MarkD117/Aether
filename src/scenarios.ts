@@ -1,4 +1,4 @@
-import {Universe,Body,V,X,Y,Z,AU,SOL,G,DAY,YEAR,rad,radius,rng,empty,clamp} from './model'
+import {Universe,Body,V,X,Z,AU,SOL,DAY,YEAR,rng,empty,clamp} from './model'
 import {solar,make,balance,nearEarth} from './systems'
 import {orbit} from './physics'
 import {impact,nova} from './events'

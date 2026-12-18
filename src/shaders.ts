@@ -90,7 +90,8 @@ void main(){
   cloud=clamp(cloud*.94+clouds*.42,0.,1.);
   albedo=mix(map*vec3(.66,.8,.93),vec3(.008,.08,.23)+map*.32,ocean);
   albedo=mix(albedo,vec3(.94,.965,1.)*(.41+high*.71),cloud);
-  albedo=mix(albedo,vec3(.75,.89,.97),smoothstep(266.,235.,heat));
+  albedo*=tint/vec3(.518,.73,.9);
+  albedo=mix(albedo,vec3(.75,.89,.97),1.-smoothstep(235.,266.,heat));
   albedo=mix(albedo,vec3(.39,.24,.14)*f*2.,smoothstep(350.,440.,heat)*ocean);
   float night=texture(lights,coords).r;
   float lightsOut=pow(max(0.,night-.085),1.25);
@@ -118,6 +119,8 @@ void main(){
    albedo=mix(vec3(.012,.19,.37),mix(vec3(.16,.29,.12),tint,g),land);
    albedo=mix(albedo,vec3(.93),smoothstep(.58,.8,g)+smoothstep(.87,1.02,abs(p.y)+detail*.12));
    spec=.68*(1.-land);
+   albedo=mix(albedo,vec3(.75,.86,.98),1.-smoothstep(225.,274.,heat));
+   albedo=mix(albedo,tint*.42,smoothstep(360.,480.,heat)*(1.-land));
   }
  }
  if(ringed>.5){

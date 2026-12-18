@@ -6,7 +6,7 @@ The full feature inventory and acceptance targets are in [REQUEST.md](REQUEST.md
 - [x] 3 · Black holes (section 10). Dark horizon, lens distortion, luminous disc, jets, tidal interaction and scenario.
 - [x] 4 · Destruction (sections 9, 11). Impact model, fragments, slow motion, shockwaves, supernova and replay.
 - [x] 5 · Universe expansion (sections 6, 7, 11, 12, 17). Materials, climate and evolution, rings, belts, presets and twelve scenarios.
-- [ ] 6 · Polish (sections 13–21). Inspector, timeline, audio, photo tools, quality, persistence.
+- [x] 6 · Polish (sections 13–21). Inspector, timeline, audio, photo tools, quality, persistence.
 - [ ] Verification and delivery (sections 22–25). Tests, visual review, limitations, docs, build and archive.
 - [ ] Full acceptance testing on target hardware and browsers.
 

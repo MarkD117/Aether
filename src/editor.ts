@@ -1,6 +1,6 @@
 import {Euler,Quaternion,Vector3,Vector2} from 'three'
-import {Body,Universe,V,X,Y,Z,axes,clamp,rad,radius} from './model'
-import {ctx,project,camera,eye,units,ray} from './view'
+import {Body,Universe,V,X,Y,Z,axes,clamp,rad,extents,resize} from './model'
+import {ctx,project,eye,units,ray} from './view'
 import {copy,cloneBody,elements,reference,center,forces} from './physics'
 export const tools=['g','r','s','v']
 export const names=['Move','Rotate','Scale','Velocity']
@@ -89,7 +89,10 @@ export function onPlane(x:number,y:number,origin:Vector3,normal:Vector3){
  return eye.clone().addScaledVector(d,origin.clone().sub(eye).dot(normal)/den)
 }
 export function basis(q:Quaternion,local:boolean){return axes.map(a=>local?a.clone().applyQuaternion(q):a.clone())}
-const velScale=(b:Body)=>Math.max(1,b.vel.length())/148
+const velScale=(b:Body)=>{
+ const transverse=b.vel.clone().cross(eye.clone().sub(b.pos).normalize()).length()
+ return Math.max(.25,b.vel.length()*.12,transverse)/172
+}
 export class Editor{
  mode='';lock='';local=false;sensitivity=1;hover='';armed=false
  handles:{key:string,pts:Vector3[]}[]=[]
@@ -98,14 +101,14 @@ export class Editor{
  reset(){this.mode=this.hover=this.lock='';this.drag=undefined;this.armed=false;this.handles=[]}
  set(mode:string,armed=false){this.reset();this.mode=mode;this.armed=armed}
  values(b:Body){
- if(this.mode==='r'){const e=new Euler().setFromQuaternion(b.q,'XYZ');return V(e.x/rad,e.y/rad,e.z/rad)}
- if(this.mode==='s')return b.scale.clone()
+ if(this.mode==='r'){const e=new Euler().setFromQuaternion(b.q,this.local?'XYZ':'ZYX');return V(e.x/rad,e.y/rad,e.z/rad)}
+ if(this.mode==='s')return extents(b,this.local)
  const v=(this.mode==='v'?b.vel:b.pos).clone()
  return this.local?v.applyQuaternion(b.q.clone().invert()):v
  }
  write(b:Body,v:Vector3){
- if(this.mode==='r')b.q.setFromEuler(new Euler(v.x*rad,v.y*rad,v.z*rad,'XYZ'))
- else if(this.mode==='s')b.scale.copy(v).clampScalar(.001,1e4)
+ if(this.mode==='r')b.q.setFromEuler(new Euler(v.x*rad,v.y*rad,v.z*rad,this.local?'XYZ':'ZYX'))
+ else if(this.mode==='s')resize(b,v,this.local)
  else (this.mode==='v'?b.vel:b.pos).copy(this.local?v.applyQuaternion(b.q):v)
  }
  hit(x:number,y:number){
@@ -128,11 +131,7 @@ export class Editor{
  const dirs=this.drag?.dirs||basis(b.q,this.local)
  const len=units(p.z)*clamp(innerHeight*.162,88,164),hot=this.lock||this.drag?.key||this.hover
  ctx.save();ctx.shadowBlur=5;ctx.shadowColor='#000d'
- if(this.mode==='v'){
- const end=project(b.pos.clone().addScaledVector(b.vel,units(p.z)/velScale(this.drag?.b||b)))
- arrow(p,end,cyan,false,3);dot(end,6,cyan,true);label(end,b.vel.length().toFixed(2)+' km/s',cyan)
- this.handles.push({key:'velocity',pts:[end]})
- }
+
  for(let i=0;i<3;i++){
  const key='xyz'[i],a=dirs[(i+1)%3],d=dirs[(i+2)%3],axis=dirs[i]
  const c=hot===key?'#ffeb8a':colors[i],w=hot===key?3.5:2.4
@@ -151,6 +150,11 @@ export class Editor{
  }
  }
  }
+ if(this.mode==='v'){
+ const end=project(b.pos.clone().addScaledVector(b.vel,units(p.z)/velScale(this.drag?.b||b)))
+ arrow(p,end,cyan,false,3);dot(end,8,cyan);label(end,b.vel.length().toFixed(2)+' km/s',cyan,14,-13)
+ this.handles.unshift({key:'velocity',pts:[end]})
+ }
  if(this.lock){
  const i='xyz'.indexOf(this.lock)
  line([-6,6].map(k=>project(b.pos.clone().addScaledVector(dirs[i],k*len))),colors[i]+'aa')
@@ -163,7 +167,7 @@ export class Editor{
  }
  move(b:Body,x:number,y:number,fine=false){
  const d=this.drag;if(!d)return
- const key=this.lock||d.key,axis='xyz'.indexOf(key),from=d.b
+ const key=this.lock||d.key,axis=key.length===1?'xyz'.indexOf(key):-1,from=d.b
  const gain=this.sensitivity*(fine?.1:1),unit=units(d.depth)
  const view=eye.clone().sub(from.pos).normalize()
  const dx=x-d.x,dy=y-d.y
@@ -182,10 +186,11 @@ export class Editor{
  const along=dir.length()>12?new Vector2(dx,dy).dot(dir.normalize()):dx-dy
  if(this.mode==='s'){
  b.scale.copy(from.scale)
+ const dimensions=extents(from,this.local)
  const factor=Math.exp(clamp((axis<0?dx-dy:along)*gain*.009,-8,8))
- if(axis>=0)b.scale.setComponent(axis,b.scale.getComponent(axis)*factor)
- else b.scale.multiplyScalar(factor)
- b.scale.clampScalar(.001,1e4);return
+ if(axis>=0)dimensions.setComponent(axis,dimensions.getComponent(axis)*factor)
+ else dimensions.multiplyScalar(factor)
+ resize(b,dimensions,this.local);return
  }
  const n=key.length===2?d.dirs['xyz'.indexOf('xyz'.split('').find(k=>!key.includes(k))!)]:view
  let delta=onPlane(x,y,from.pos,n).sub(onPlane(d.x,d.y,from.pos,n))

@@ -1,5 +1,5 @@
 import {btn,icon,Icon} from './icons'
-import {Body,Universe,G,EARTH,SOL,DAY,Y,V,radius} from './model'
+import {Body,Universe,G,EARTH,SOL,DAY,Y,radius} from './model'
 import {Editor,tools,names,colors,guides} from './editor'
 import {settings} from './view'
 import {modes} from './camera'
@@ -37,7 +37,7 @@ export function info(u:Universe,b:Body,comparison:boolean){
  const comp=b.mass>SOL*.05?[SOL,' M☉'] as const:b.mass>EARTH*30?[EARTH*317.8,' M♃'] as const:[EARTH,' M⊕'] as const
  const rows=[
  ['Mass',comparison?number(b.mass/comp[0])+comp[1]:number(b.mass)+' kg'],
- ['Radius',number(b.radius)+' km'],['Density',number(b.mass/(4*Math.PI/3*b.radius**3*b.scale.x*b.scale.y*b.scale.z*1e9))+' kg/m³'],
+ ['Radius',number(b.radius)+' km'],['Density',number(b.mass/(4*Math.PI/3*b.radius**3*b.scale.determinant()*1e9))+' kg/m³'],
  ['Surface gravity',number(u.gravity*G*b.mass/r**2*1e3)+' m/s²'],['Escape speed',number(Math.sqrt(2*u.gravity*G*b.mass/r))+' km/s'],['Temperature',number(b.temperature)+' K'],['Velocity',number(b.vel.length())+' km/s'],
  ['Spin period',b.spin?number(b.spin)+' h':'Stopped'],['Axial tilt',number(Y.angleTo(Y.clone().applyQuaternion(b.q))*180/Math.PI)+'°'],
  ['Age',number(b.age)+' yr'],['Composition',b.composition],
@@ -55,12 +55,14 @@ export function inspector(u:Universe,b:Body,ed:Editor,tab:number,comparison:bool
  <div style="margin:15px 0">${field('Sensitivity','sensitivity',ed.sensitivity,'range',.05,4,'.05')}</div>
  <p class="note">Drag a handle or the center. Shift for fine control. Esc cancels a drag.</p>
  <h3>Trajectory</h3><div class="form">${field('Gravity prediction','guide-prediction',guides.prediction)}${field('Reference grid','guide-grid',guides.grid)}${field('Orbital plane','guide-plane',guides.plane)}<small id="forecast"></small></div>`
- const props=`<div class="form">${field('Name','b-name',b.name)}${field('Mass · kg','b-mass',b.mass,'number',.001)}${field('Radius · km','b-radius',b.radius,'number',.000001)}${field('Spin · hours','b-spin',b.spin)}${field('Temp · K','b-temperature',b.temperature,'number',0)}${field('Age · yr','b-age',b.age,'number',0)}${field('Composition','b-composition',b.composition)}${field('Tint','b-color',b.color,'color')}${field('Seed','b-seed',b.seed)}
+ const props=`<div class="form">${field('Name','b-name',b.name)}${field('Mass · kg','b-mass',b.mass,'number',.001)}${b.kind==='hole'?'<div class="data">Schwarzschild · km<b>'+number(b.radius)+'</b></div>':field('Radius · km','b-radius',b.radius,'number',.000001,1e20)}${field(b.kind==='hole'?'Disc spin':'Spin · hours','b-spin',b.spin)}${field('Temp · K','b-temperature',b.temperature,'number',0)}${field('Age · yr','b-age',b.age,'number',0)}${field('Composition','b-composition',b.composition)}${field('Tint','b-color',b.color,'color')}${field('Seed','b-seed',b.seed)}
  ${b.kind==='star'?field('Luminosity · L☉','b-lum',b.lum,'number',0):''}
  ${b.kind==='hole'?field('Accretion','b-accretion',b.accretion,'range',0,3,'.01')+field('Polar jets','b-jets',b.jets,'range',0,3,'.01')+'<p class="note">Rotate to orient disc. Mass sets the Schwarzschild radius. Lighting and lensing are illustrative.</p>':''}
- ${field('Planetary rings','b-rings',b.rings)}
+ ${b.kind==='hole'?'':field('Planetary rings','b-rings',b.rings)}
  ${b.kind!=='hole'&&b.kind!=='star'?field('Climate model','b-autoClimate',b.autoClimate)+field('Albedo','b-albedo',b.albedo,'range',0,1,'.01')+field('Water','b-water',b.water,'range',0,1,'.01')+field('Pressure · atm','b-pressure',b.pressure,'number',0,10000)+field('Greenhouse · K','b-greenhouse',b.greenhouse,'number',0,3000):''}
  ${field('Freeze body','b-frozen',b.frozen)}
+ ${action('preset','Save as preset','Save')}
+ ${b.autoClimate?'<p class="note">Liquid water proxy requires 273–373 K, water and over 0.006 atm. Climate temperatures are estimates.</p>':''}
  <small>Edited · ${html(b.overrides.join(', ')||'None')}</small></div>`
  return `<header class="line"><div><div class="overline">${kindName[b.kind]}</div><h2>${html(b.name)}</h2></div><div class="row">${btn('collapse','Collapse','PanelRightClose')}${btn('deselect','Deselect','X')}</div></header>
  <div class="grid2">${action('focus','Focus','Focus')}${action('follow','Follow','ScanEye')}</div>
@@ -70,7 +72,7 @@ export function inspector(u:Universe,b:Body,ed:Editor,tab:number,comparison:bool
 }
 export const controls=dialog('Controls',`<div class="controls">${[
  ['Click / double','Select / focus'],['Drag','Orbit camera or drag gizmo'],['Right drag','Free look'],['Middle drag','Pan camera'],['W A S D','Fly · hold right mouse for S with selection'],['Q E / [ ]','Vertical thrust / roll'],['Wheel','Dolly · Alt + wheel changes speed'],['Shift','Boost flight or fine adjustments'],['F','Follow selected object'],['G R S V','Move, rotate, scale or edit velocity'],['X Y Z','Lock axis · press again to release'],['Ctrl Z / Y','Undo / redo'],['Space','Play / pause'],['H','Toggle all interface elements'],['Esc','Cancel, close or pause menu']].map(([k,v])=>'<kbd>'+k+'</kbd><span>'+v+'</span>').join('')}</div>`)
-export const library=(launch:boolean)=>dialog(launch?'Launch object':'Add object',`<p class="note">${launch?'Press to place, then drag to set velocity.':'Choose an object, then click in space to place it.'}</p><br><div class="library">${templates.map(([name,,,,color],i)=>`<button class="chip" data-a="${launch?'shoot':'spawn'}-${i}"><i class="orb" style="--orb:${color}"></i>${name}</button>`).join('')}</div>`)
+export const library=(launch:boolean,presets:Body[]=[],parent=false)=>dialog(launch?'Launch object':'Add object',`<p class="note">${launch?'Press to place, then drag to set velocity.':'Choose an object, then click in space to place it.'}</p><br>${parent&&!launch?'<div class="form">'+action('paint','Paint asteroid belt','Orbit')+'</div><br>':''}${presets.length?'<div class="library">'+presets.map((o,i)=>action((launch?'firepreset-':'placepreset-')+i,o.name,'Bookmark')).join('')+'</div><br>':''}<div class="library">${templates.map(([name,,,,color],i)=>`<button class="chip" data-a="${launch?'shoot':'spawn'}-${i}"><i class="orb" style="--orb:${color}"></i>${name}</button>`).join('')}</div>`)
 export const overlays=()=>dialog('View overlays','<div class="form">'+Object.keys(guides).map((k,i)=>field(['World grid','Orbital plane','History trails','Predicted trajectory','Velocity vector','Gravity vector','Centre of mass','Habitable zone','Object labels'][i],'guide-'+k,guides[k as keyof typeof guides])).join('')+field('Enhance small objects','set-enhanced',settings.enhanced)+'</div>')
 export function orbital(u:Universe,b:Body){
  const list=u.bodies.filter(o=>o!==b),ref=reference(u,b)||list[0]

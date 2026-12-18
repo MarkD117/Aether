@@ -1,5 +1,5 @@
-import {Body,Universe,G,V,SOL,DAY,X,Y,Z,radius,empty,clamp,body} from './model'
-import {merge,center,cloneBody} from './physics'
+import {Body,Universe,G,V,SOL,Z,radius,empty,clamp,body} from './model'
+import {merge,center} from './physics'
 import {make} from './systems'
 import {collapse,schwarzschild,tidalLimit} from './hole'
 export const dynamics={slow:true,max:128}
@@ -17,12 +17,12 @@ export function outcome(a:Body,b:Body){
  const normalSpeed=Math.abs(dv.dot(n)),v=dv.length()
  const incidence=normalSpeed/(v||1)
  const energy=.5*a.mass*b.mass/sum*v*v
- const volume=radius(a)**3+radius(b)**3
+ const volume=a.radius**3*a.scale.determinant()+b.radius**3*b.scale.determinant()
  const binding=.6*G*sum**2/Math.cbrt(volume)
  const strength=[a,b].some(o=>o.kind==='ice')?.72:[a,b].some(o=>o.kind==='gas')?1.27:1
  const ratio=energy/(binding*strength)
  const severity=ratio*(.3+.7*incidence)
- const kind=incidence<.34&&v>0?'Grazing contact':severity>1?'Catastrophic disruption':severity>.31?'Partial fragmentation':severity>.04?'Planetary merger':severity>.001?'Cratering impact':'Minor impact'
+ const kind=incidence<.34&&v>0&&n.lengthSq()>0?'Grazing contact':severity>1?'Catastrophic disruption':severity>.31?'Partial fragmentation':severity>.04?'Planetary merger':severity>.001?'Cratering impact':'Minor impact'
  return {kind,ratio,severity,energy,binding,incidence,n}
 }
 // Antipodal pairs conserve the centre of mass and cancel net ejecta momentum.
@@ -32,7 +32,7 @@ export function eject(u:Universe,b:Body,fraction:number,pairs=5){
  const total=b.mass,r=radius(b),part=fraction/(pairs*2)
  const speed=Math.sqrt(2*G*total/r)
  b.mass=total*(1-fraction)
- if(b.kind!=='hole'){b.radius=r*Math.cbrt(1-fraction);b.scale.setScalar(1)}
+ if(b.kind!=='hole'){b.radius=r*Math.cbrt(1-fraction);b.scale.identity()}
  for(let i=0;i<pairs;i++){
  const a=(i+.5)*Math.PI/pairs
  const dir=V(Math.cos(a),Math.sin(a),.3*Math.sin(a*4)).normalize()
@@ -41,7 +41,7 @@ export function eject(u:Universe,b:Body,fraction:number,pairs=5){
  const weight=(.35+1.3*(i+.5)/pairs)
  const piece=body('Ejecta '+(i*2+(sign===1?2:1)),'lava',total*part*weight,r*Math.cbrt(part*weight),'#58372c',b.seed+i)
  piece.fragment=true;piece.temperature=490+i*114
- piece.scale.set(.6+.17*i,1.14,.86);piece.q.setFromAxisAngle(Z,a)
+ piece.scale.set(.6+.17*i,0,0,0,1.14,0,0,0,.86);piece.q.setFromAxisAngle(Z,a)
  piece.pos.copy(b.pos).addScaledVector(dir,sign*r*(1.65+.35*i))
  piece.vel.copy(b.vel).addScaledVector(tangent,sign*speed*.6).addScaledVector(dir,sign*speed*(.22+.12*i))
  u.bodies.push(piece)

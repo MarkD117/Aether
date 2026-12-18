@@ -1,8 +1,8 @@
-import {Body,Universe,G,SOL,V,X,Z,empty} from './model'
+import {Body,G,SOL,X,Z,empty} from './model'
 import {make} from './systems'
 export const schwarzschild=(mass:number)=>2*G*mass/299792.458**2
 export function collapse(b:Body){
- b.kind='hole';b.radius=schwarzschild(b.mass);b.scale.setScalar(1);b.lum=0;b.spin=0;b.rings=false
+ b.kind='hole';b.radius=schwarzschild(b.mass);b.scale.identity();b.lum=0;b.spin=1;b.rings=false
  b.composition='Event horizon';b.temperature=12000;b.accretion=1
 }
 export function eventHorizon(){

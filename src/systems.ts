@@ -1,7 +1,8 @@
-import {Body,Universe,G,Y,Z,X,V,rad,radius,DAY,EARTH,SOL,AU,empty,sample,body,rng,Kind} from './model'
+import {Universe,G,Y,Z,EARTH,SOL,AU,empty,sample,Kind,body} from './model'
 import {orbit,center} from './physics'
 export const templates:[string,Kind,number,number,string][]=[
- ['Earth','earth',1,6371,'#84bae6'],['Luna','rock',.0123,1737,'#c7c9cd'],['Mars','rock',.107,3390,'#dc8055'],['Jupiter','gas',317.8,69911,'#ebba92'],['Saturn','gas',95.2,58232,'#ffe0ae'],['Neptune','gas',17.15,24622,'#5593ed'],['Aurelia','terrestrial',1.1,6530,'#d7c17f'],['Niflheim','ice',.83,5412,'#83cef7'],['Ignis','lava',1.3,6790,'#49302a'],['Pelagos','ocean',1.9,7950,'#74c5f8'],['Sun','star',SOL/EARTH,696340,'#ffb96a'],['Blue giant','star',14*SOL/EARTH,3700000,'#86bdff'],['Red dwarf','star',.22*SOL/EARTH,213000,'#ff7943'],['Asteroid','rock',3e-7,71,'#a89285'],['Comet','comet',1e-10,5,'#b4d7f0'],['Singularity','hole',10*SOL/EARTH,29.53,'#ffb36b']
+ ['Earth','earth',1,6371,'#84bae6'],['Luna','rock',.0123,1737,'#c7c9cd'],['Mars','rock',.107,3390,'#dc8055'],['Jupiter','gas',317.8,69911,'#ebba92'],['Saturn','gas',95.2,58232,'#ffe0ae'],['Neptune','gas',17.15,24622,'#5593ed'],['Aurelia','terrestrial',1.1,6530,'#d7c17f'],['Niflheim','ice',.83,5412,'#83cef7'],['Ignis','lava',1.3,6790,'#49302a'],['Pelagos','ocean',1.9,7950,'#74c5f8'],['Sun','star',SOL/EARTH,696340,'#ffb96a'],['Blue giant','star',14*SOL/EARTH,3700000,'#86bdff'],['Red dwarf','star',.22*SOL/EARTH,213000,'#ff7943'],['Asteroid','rock',3e-7,71,'#a89285'],['Comet','comet',1e-10,5,'#b4d7f0'],['Singularity','hole',10*SOL/EARTH,29.53,'#ffb36b'],
+ ['Desert world','terrestrial',.62,4900,'#e5af7e'],['Hot Jupiter','gas',422,78700,'#ed7958'],['Red giant','star',2*SOL/EARTH,32e6,'#ff7737'],['White dwarf','star',.72*SOL/EARTH,7240,'#c9eeff'],['Neutron star','star',1.45*SOL/EARTH,12,'#75c6ff'],['Supermassive','hole',3.6e6*SOL/EARTH,10632000,'#ef7647'],['Alien world','terrestrial',1.35,7380,'#a97bc7'],['Exotic giant','gas',70,49382,'#9774d8']
 ]
 export function make(i:number,seed=42){
  const [name,kind,m,r,c]=templates[i]
@@ -12,8 +13,14 @@ export function make(i:number,seed=42){
  if(kind==='ice')b.temperature=163
  if(kind==='rock'){b.temperature=207;b.water=0;b.pressure=0}
  if(kind==='star'){b.lum=(b.mass/SOL)**3.5;b.temperature=i===11?18000:i===12?3600:5778;b.age=1e6;b.spin=615}
- if(kind==='hole'){b.composition='Event horizon';b.temperature=10000}
+ if(kind==='hole'){b.composition='Event horizon';b.temperature=10000;b.spin=1}
  if(kind==='ocean')b.water=1
+ if(i===16){b.water=.08;b.temperature=337}
+ if(i===17)b.temperature=1420
+ if(i===18){b.stage='Giant';b.temperature=3500;b.lum=420}
+ if(i===19||i===20){b.stage='Remnant';b.spin=i===19?1.3:.0004;b.lum=.01;b.temperature=i===19?13000:800000}
+ if(i===22)b.water=.42
+ if(kind==='hole')b.radius=2*G*b.mass/299792.458**2
  return b
 }
 export function balance(u:Universe){
