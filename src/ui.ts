@@ -42,6 +42,7 @@ export function info(u:Universe,b:Body,comparison:boolean){
  ['Spin period',b.spin?number(b.spin)+' h':'Stopped'],['Axial tilt',number(Y.angleTo(Y.clone().applyQuaternion(b.q))*180/Math.PI)+'°'],
  ['Age',number(b.age)+' yr'],['Composition',b.composition],
  ...(ref&&el?[[ref.name,number(el.d)+' km'],['Eccentricity',number(el.e)],['Inclination',number(el.inclination)+'°'],['Period',el.e<1?fmt(el.period):'Unbound']]:[]),
+ ...(b.autoClimate?[['Liquid water proxy',b.temperature>=273&&b.temperature<373&&b.water>0&&b.pressure>.006?'Possible':'Unlikely']]:[]),
  ...(b.lum?[['Luminosity',number(b.lum)+' L☉']]:[])]
  return rows.map(([k,v])=>`<div class="data"><span>${html(k)}</span><b>${html(v)}</b></div>`).join('')
 }
@@ -57,6 +58,8 @@ export function inspector(u:Universe,b:Body,ed:Editor,tab:number,comparison:bool
  const props=`<div class="form">${field('Name','b-name',b.name)}${field('Mass · kg','b-mass',b.mass,'number',.001)}${field('Radius · km','b-radius',b.radius,'number',.000001)}${field('Spin · hours','b-spin',b.spin)}${field('Temp · K','b-temperature',b.temperature,'number',0)}${field('Age · yr','b-age',b.age,'number',0)}${field('Composition','b-composition',b.composition)}${field('Tint','b-color',b.color,'color')}${field('Seed','b-seed',b.seed)}
  ${b.kind==='star'?field('Luminosity · L☉','b-lum',b.lum,'number',0):''}
  ${b.kind==='hole'?field('Accretion','b-accretion',b.accretion,'range',0,3,'.01')+field('Polar jets','b-jets',b.jets,'range',0,3,'.01')+'<p class="note">Rotate to orient disc. Mass sets the Schwarzschild radius. Lighting and lensing are illustrative.</p>':''}
+ ${field('Planetary rings','b-rings',b.rings)}
+ ${b.kind!=='hole'&&b.kind!=='star'?field('Climate model','b-autoClimate',b.autoClimate)+field('Albedo','b-albedo',b.albedo,'range',0,1,'.01')+field('Water','b-water',b.water,'range',0,1,'.01')+field('Pressure · atm','b-pressure',b.pressure,'number',0,10000)+field('Greenhouse · K','b-greenhouse',b.greenhouse,'number',0,3000):''}
  ${field('Freeze body','b-frozen',b.frozen)}
  <small>Edited · ${html(b.overrides.join(', ')||'None')}</small></div>`
  return `<header class="line"><div><div class="overline">${kindName[b.kind]}</div><h2>${html(b.name)}</h2></div><div class="row">${btn('collapse','Collapse','PanelRightClose')}${btn('deselect','Deselect','X')}</div></header>

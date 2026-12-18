@@ -134,3 +134,12 @@ kbd{font:11px var(--mono);padding:3px 6px;background:#95c7ff10;border:1px solid 
 @media(max-height:700px){.tools{gap:2px}.tools .icon{height:33px}.timeline{padding:6px 14px;bottom:10px}.identity,.rack{top:10px}.inspector{top:70px;max-height:calc(100% - 164px)}}
 
 .fields label{min-width:0}.fields input[type=number]{width:100%;font-size:11px;padding:8px 4px}.fields input:focus{z-index:5;position:relative;background:#0d1926;width:145px}.fields label:last-child input:focus{justify-self:end}.fields label:nth-child(2) input:focus{justify-self:center}.inspector .data b{overflow-wrap:anywhere;max-width:60%}
+
+.dialog.scenes{width:min(980px,94vw);padding:22px}
+.scenelist{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.scenelist button{display:flex;align-items:flex-start;text-align:left;justify-content:end;flex-direction:column;gap:6px;border-radius:8px;min-height:145px;border:1px solid var(--line);padding:13px;background:linear-gradient(180deg,#03071106,#040914c7 62%,#020815f5),var(--preview) center/cover}
+.scenelist button:hover{border-color:var(--cyan)}
+.scenelist b{font:500 17px var(--head);text-shadow:1px 1px 4px #000}
+.scenelist span{color:#adc1d4;font-size:12px}
+.scenelist i{color:var(--cyan);font:11px var(--mono);margin-right:8px}
+@media(max-width:750px){.scenelist{grid-template-columns:repeat(2,1fr)}}

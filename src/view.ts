@@ -30,7 +30,7 @@ function plane(fragmentShader:string,uniforms:Record<string,{value:any}>){
 }
 const sky=plane(shader.sky,{randomMap:{value:randomMap},invProj:{value:camera.projectionMatrixInverse},turn:{value:new T.Matrix3()},time:{value:0}})
 sky.renderOrder=-10;scene.add(sky)
-const post=plane(shader.finish,{time:{value:0},blast:{value:new T.Vector4()},hole:{value:new T.Vector4()},normalView:{value:V()},disk:{value:new T.Vector4()},randomMap:{value:randomMap},frame:{value:target.texture},res:{value:new T.Vector2()},suns:{value:[new T.Vector4(),new T.Vector4()]},tints:{value:[V(),V()]},exposure:{value:1},glow:{value:1},contrast:{value:1},warm:{value:0}})
+const post=plane(shader.finish,{time:{value:0},blast:{value:new T.Vector4()},hole:{value:new T.Vector4()},normalView:{value:V()},disk:{value:new T.Vector4()},randomMap:{value:randomMap},frame:{value:target.texture},res:{value:new T.Vector2()},stellarRadii:{value:new T.Vector2()},suns:{value:[new T.Vector4(),new T.Vector4()]},tints:{value:[V(),V()]},exposure:{value:1},glow:{value:1},contrast:{value:1},warm:{value:0}})
 screen.add(post)
 const coords=[],sizes=[]
 for(let i=0;i<66000;i++){
@@ -60,6 +60,7 @@ const stars=new T.Points(field,new T.ShaderMaterial({
  }`,blending:T.AdditiveBlending,depthWrite:false,depthTest:false
 }))
 stars.renderOrder=-9;stars.frustumCulled=false;scene.add(stars)
+const ringGeo=new T.RingGeometry(1.24,2.38,240)
 const meshes=new Map<string,T.Group>()
 const spheres=[24,64,160,320].map(s=>new T.SphereGeometry(1,s,s/2))
 const kinds=['earth','rock','gas','ice','lava','star','hole','ocean','terrestrial','comet','dust']
@@ -70,7 +71,9 @@ function create(b:Body){
  const planet=new T.Mesh(spheres[2],new T.ShaderMaterial({uniforms,vertexShader:shader.surfaceVertex,fragmentShader:shader.surface}))
  const haze=new T.Mesh(spheres[2],new T.ShaderMaterial({uniforms:{...uniforms,tint:{value:V(.065,.38,1.)}},vertexShader:shader.surfaceVertex,fragmentShader:shader.halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
  haze.scale.setScalar(1.12)
- group.add(planet,haze)
+ const ring=new T.Mesh(ringGeo,new T.ShaderMaterial({vertexShader:shader.surfaceVertex,fragmentShader:shader.rings,uniforms:{...uniforms,localSun:{value:V()}},side:T.DoubleSide,transparent:true,depthWrite:false}))
+ ring.rotateX(Math.PI/2)
+ group.add(planet,haze,ring)
  meshes.set(b.id,group);scene.add(group);return group
 }
 export const toView=(p:T.Vector3)=>p.clone().sub(eye).applyQuaternion(camera.quaternion.clone().invert())
@@ -118,11 +121,13 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  effects(u,fx)
  fx.glow.value=settings.bloom;fx.exposure.value=settings.exposure;fx.contrast.value=settings.contrast;fx.warm.value=settings.warm
  for(let i=0;i<2;i++){
+ fx.stellarRadii.value.setComponent(i,0)
  const b=sources[i];fx.suns.value[i].set(0,0,.01,0)
  if(!b)continue
  const p=project(b.pos);if(p.z<0)continue
  const r=size(b,menu)/units(p.z)/innerHeight
  const visible=menu?1:+!u.bodies.some(o=>o!==b&&project(o.pos).z>0&&project(o.pos).z<p.z&&o.pos.clone().sub(eye).cross(b.pos.clone().sub(eye).normalize()).length()<size(o))
+ if(!menu||sources.length>1)fx.stellarRadii.value.setComponent(i,r)
  fx.suns.value[i].set(p.x/innerWidth,1-p.y/innerHeight,menu?.09:clamp(r*1.2,.027,.29),visible*(menu?1.18:clamp(r*28,.55,1)))
  fx.tints.value[i].copy(rgb(b.color))
  }
@@ -152,10 +157,24 @@ export function draw(u:Universe,time:number,menu=false,pixelRatio=0){
  m.time.value=time;m.kind.value=kinds.indexOf(b.kind);m.tint.value=rgb(b.color);m.seed.value=b.seed%177
  m.heat.value=b.temperature;m.cover.value=b.water;m.city.value=+settings.city;m.ringed.value=+b.rings
  m.axis.value=Y.clone().applyQuaternion(b.q).applyQuaternion(inv)
- m.sun.value=menu&&b.kind==='rock'?V(.75,-.42,-.75).normalize():menu?V(-.55,.66,-.52).normalize():sources.length?sources[0].pos.clone().sub(b.pos).normalize().applyQuaternion(inv):V(-.7,.64,.31)
+ m.sun.value=menu&&b.kind==='rock'?V(.75,-.42,-.75).normalize():menu&&b.kind==='gas'?V(-.76,.58,.34).normalize():menu?V(-.55,.66,-.52).normalize():sources.length?sources[0].pos.clone().sub(b.pos).normalize().applyQuaternion(inv):V(-.7,.64,.31)
+ if(!menu&&sources.length&&b.kind!=='star'){
+ const flux=sources[0].lum*(149597870.7/sources[0].pos.distanceTo(b.pos))**2
+ m.sun.value.multiplyScalar(clamp(flux**.08,.24,1.08))
+ }
  m.sun2.value=sources[1]?sources[1].pos.clone().sub(b.pos).normalize().applyQuaternion(inv):V()
  m.second.value=sources[1]?.68:0;m.eclipse.value=1
  m.air.value=settings.atmosphere*(['earth','terrestrial','ocean'].includes(b.kind)?1:b.kind==='gas'?.34:0)
+ const ring=g.children[2] as T.Mesh<T.RingGeometry,T.ShaderMaterial>
+ ring.visible=b.rings
+ if(b.rings)ring.material.uniforms.localSun.value.copy(m.sun.value).applyQuaternion(camera.quaternion).applyQuaternion(b.q.clone().invert())
+ if(!menu&&sources.length&&b.kind!=='star'){
+ const d=sources[0].pos.clone().sub(b.pos),l=d.length();d.normalize()
+ for(const o of u.bodies)if(o!==b&&o!==sources[0]){
+ const dp=o.pos.clone().sub(b.pos),t=dp.dot(d)
+ if(t>0&&t<l&&dp.cross(d).length()<radius(o))m.eclipse.value=.12
+ }
+ }
  haze.visible=m.air.value>0&&px>9
  }
  renderer.setRenderTarget(target);renderer.render(scene,camera)

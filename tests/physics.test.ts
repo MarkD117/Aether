@@ -59,3 +59,30 @@ test('impact fragments conserve 3D momentum and mass',()=>{
  assert.ok(after.vel.distanceTo(before.vel)<1e-10)
  assert.ok(Math.abs(after.mass/before.mass-1)<1e-12)
 })
+
+import {generate,scene,climate,environment} from '../src/scenarios'
+test('generated systems repeat a seed and vary with new seeds',()=>{
+ const snapshot=(seed:number)=>generate(seed).bodies.map(({id,...b})=>b)
+ assert.deepEqual(snapshot(78),snapshot(78));assert.notDeepEqual(snapshot(78),snapshot(79))
+})
+test('all twelve scenarios evolve with finite coordinates',()=>{
+ for(let i=0;i<12;i++){
+ const [state]=scene(i);evolve(state,3600,64,collide);environment(state,3600,()=>{})
+ for(const b of state.bodies)assert.ok([...b.pos.toArray(),...b.vel.toArray(),b.mass,b.temperature,b.radius].every(Number.isFinite))
+ }
+})
+test('climate responds to stellar distance',()=>{
+ const {p,s}=pair();const temp=climate(p,[s]);p.pos.multiplyScalar(2)
+ assert.ok(climate(p,[s])<temp);assert.ok(climate(p,[])<temp)
+})
+
+import {decode,encode} from '../src/storage'
+test('save round trip preserves physics and camera, rejects invalid files',()=>{
+ const u=generate(314);evolve(u,600)
+ const view={eye:[1,2,3],rotation:[0,0,0,1],pivot:[0,0,0],target:u.bodies[0].id,mode:2,rate:1,fov:45,paused:false}
+ const file=encode(u,view),loaded=decode(file)
+ assert.equal(encode(loaded.state,loaded.view),file)
+ const data=JSON.parse(file);data.universe.bodies[1].mass=-1
+ assert.throws(()=>decode(JSON.stringify(data)))
+ assert.throws(()=>decode('{"bodies":[]}'))
+})

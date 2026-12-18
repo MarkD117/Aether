@@ -8,3 +8,5 @@ Implement adaptive 3D gravity, prediction worker, transform tools and flight. Fi
 Render Event Horizon with an animated disc, lens and camera-dependent jets. Inspected the Event Horizon screenshot in Edge and reduced high frequency aliasing. Build and six tests passed. Lensing is a screen-space approximation for the largest apparent hole. Tidal break-up follows with fragmentation.
 
 Add collision outcomes, tidal disruption, luminous ejecta and encounter replay. Captured Impact in Edge. Reduced regularity of fragment shapes, sizes and heat and corrected tracking after merger. Seven tests passed, including mass and 3D momentum conservation after fragmentation. Outcomes use heuristic thresholds. The GPU dust has no mass.
+
+Add twelve scenario starts, ring systems, climate and stellar evolution. Launched all 12 starts in Edge and captured local previews. Fixed bloom clipping on the stellar photospheres, then removed a hard halo boundary. Production build and 11 tests passed including generation, finite state, climate response and the new storage codec. The scenario clocks for stellar events are compressed.

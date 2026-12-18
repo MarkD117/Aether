@@ -1,4 +1,6 @@
 import './style.css'
+import {Quaternion} from 'three'
+import {scene,scenarios,generate,environment,saturn,twin,belt} from './scenarios'
 import {burst,particleCount} from './view'
 import {impact,detect,collide,nova,eject,dynamics} from './events'
 import {eventHorizon,collapse,schwarzschild} from './hole'
@@ -95,10 +97,13 @@ function dispatch(a:string){
  case 'horizon':{const h=eventHorizon();begin(h,V(0,0,h.bodies[0].radius*7.7));break}
  case 'event':modal(dialog('Trigger event',(replay?action('replay','Replay last encounter','Rewind'):'')+(b?'<div class="form">'+action('explode',b.kind==='star'?'Trigger supernova':'Explode','Zap')+action('collapseHole','Convert to black hole','CircleDot')+'</div>':'Select an object first.')));break
  case 'collapseHole':if(b){edit(()=>collapse(b));modal();pilot.focus(u,b,8)}break
- case 'scenarios':modal(dialog('Scenarios',action('impact','Impact','Zap')+action('horizon','Event Horizon','Orbit')));break
+ case 'scenarios':modal(dialog('Scenarios','<div class="scenelist">'+scenarios.map(([name,desc],i)=>`<button data-a="${i===11?'horizon':i===2?'impact':'scene-'+i}" style="--preview:url(./previews/${i}.jpg)"><b><i>${String(i+1).padStart(2,'0')}</i>${name}</b><span>${desc}</span></button>`).join('')+'</div>','scenes'));break
+ case 'scene':begin(...scene(n));break
+ case 'prev':case 'next':slide=(slide+(act==='prev'?3:1))%4;intro=false;u=[sample,saturn,eventHorizon,twin][slide]();camera.clearViewOffset();render();break
  case 'enter':begin(nearEarth());break
- case 'new':begin(empty(),V(24000,20000,60000));modal(library(false));break
- case 'solar':begin(solar(),V(0,AU*36,AU*48),V(),'',6);break
+ case 'new':modal(dialog('New universe','<div class="form">'+field('Name','newName','Genesis')+field('Procedural seed','newSeed',Math.floor(Math.random()*1e6),'number',0,2147483647)+action('blank','Empty universe','Plus')+action('random','Generate planetary system','Orbit','accent')+'</div>'));break
+ case 'random':case 'blank':{const seed=+input('newSeed').value||0;const state=act==='random'?generate(seed):empty('Genesis',seed);state.name=input('newName').value||state.name;begin(state,act==='random'?V(0,AU*3,AU*6):V(24000,20000,60000),V(),'',act==='random'?6:1);break}
+ case 'solar':begin(...scene(0));break
  case 'close':modal();break
  case 'mute':silent=!silent;render();break
  case 'fullscreen':void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Fullscreen unavailable'));break
@@ -223,6 +228,7 @@ overlay.onpointerup=e=>{
  if(!p||menu||panel)return
  if(ed.drag){const before=ed.drag.snapshot;ed.drag=undefined;commit(before);return}
  if(e.button!==0)return
+ if(ghost&&u.bodies.length>=dynamics.max){toast('Body limit reached');choose();return}
  if(ghost){const o=ghost;edit(()=>u.bodies.push(o));choose(o,1);return}
  if(p.moved)return
  const b=pick(u,e.clientX,e.clientY)
@@ -246,6 +252,7 @@ function advance(dt:number){
  const c=collide(a,b,state)
  if(important){if(pilot.mode===6&&c.kind!=='Grazing contact')pilot.track(u,c.body.id,2);burst(c.body,r,state.time);if(!hidden)toast(c.kind)}
  })
+ environment(u,result.elapsed,(o,r)=>{burst(o,r,u.time);if(!hidden)toast('Supernova')})
  limited=result.limited;steps+=result.steps
  if(result.collision){dirty();if(!selectedBody())choose();else refreshInspector()}
  return result.elapsed
@@ -255,6 +262,7 @@ function guidesDraw(now:number){
  references(u,b)
  const occupied:{x:number,y:number}[]=[]
  if(guides.labels)for(const o of [...u.bodies].sort((a,b)=>b.mass-a.mass)){
+ if(o.name.startsWith('Rock ')&&eye.length()>AU)continue
  if(u.name==='Solar System'&&eye.length()>AU&&o!==u.bodies[0]){
  const sun=u.bodies[0],orb=elements(o,sun,u.gravity)
  if(orb.d>AU*.25&&reference(u,o)===sun){
@@ -303,7 +311,16 @@ function live(){
 let start=performance.now(),last=start,count=0,sim=0,check=start,lastSnap=start,lastUi=0
 function frame(now:number){
  const t=(now-start)*.001,dt=clamp((now-last)*.001,0,.1);last=now
- if(menu){opening(u,t);if(t>3.2)intro=false}
+ if(menu){
+ if(slide===0)opening(u,t)
+ else{
+ const r=[1,412000,u.bodies[0].radius*7.7,1.3e7][slide]
+ eye.set(0,0,r);camera.quaternion.identity()
+ camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.22,-innerHeight*.02,innerWidth,innerHeight)
+ u.bodies[0].q.premultiply(new Quaternion().setFromAxisAngle(Y,dt*.025))
+ }
+ if(t>3.2)intro=false
+ }
  else if(!panel){
  if(!paused&&!ed.active&&!editInput&&!ghost){
  if(reverse){

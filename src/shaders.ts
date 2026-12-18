@@ -72,7 +72,7 @@ void main(){
   float plasma=fb(p*34.+f*5.+time*.13);
   float cell=n(p*230.+plasma*4.+time*.23);
   float flare=smoothstep(.45,.86,f*.4+plasma*.64+cell*.12);
-  vec3 c=tint*(.61+plasma*.66+cell*.18)+vec3(.62,.54,.32)*flare;
+  vec3 c=tint*(.47+plasma*.61+cell*.15)+vec3(.43,.36,.19)*flare;
   c*=.81+.22*mu-.47*smoothstep(.68,.77,f+plasma*.14);
   gl_FragColor=vec4(c+vec3(.45,.28,.13)*pow(rim,5.),1.);return;
  }
@@ -98,8 +98,11 @@ void main(){
   spec=ocean*(1.-cloud)*.85;
  }else if(kind==2){
   float y=p.y+.041*(fb(a*2.+time*.007)-.5)+.008*(fb(a*11.+time*.023)-.5);
-  float b=fb(vec3(p.x*1.4+seed,y*58.,p.z+time*.03));
+  float spot=length((p.xy-vec2(-.26,-.23))*vec2(4.,8.));
+ if(p.z>0.)y+=.069*sin(spot*7.+time*.13)*exp(-spot*spot);
+ float b=fb(vec3(p.x*1.4+seed,y*58.,p.z+time*.03));
   albedo=mix(tint*.49,tint*.74+vec3(.41,.37,.31),b*.92+sin(y*45.)*.13+.11);
+  if(p.z>0.)albedo*=1.-vec3(.02,.23,.32)*exp(-spot*spot);
   atm=tint;
  }else{
   float g=fb(a*3.+f*.45),detail=fb(a*16.);
@@ -117,9 +120,14 @@ void main(){
    spec=.68*(1.-land);
   }
  }
+ if(ringed>.5){
+ float t=-dot(m,axis)/dot(sun,axis);
+ float r=length(m+t*sun);
+ if(t>0.&&r>1.3&&r<2.35&&abs(r-1.955)>.036)l*=.23;
+ }
  float sunlit=pow(l,.68)*eclipse+pow(max(dot(m,sun2),0.),.72)*second;
  vec3 indirect=albedo*vec3(.035,.06,.115);
- vec3 c=albedo*sunlit*1.17+indirect+emission;
+ vec3 c=albedo*sunlit*1.1+indirect+emission;
  c+=spec*vec3(1.,.94,.8)*pow(max(0.,dot(reflect(-sun,m),v)),44.)*eclipse;
  float scatter=pow(rim,3.8)*facing;
  c+=air*(atm*(scatter*.91+pow(rim,1.7)*sunlit*.27)+vec3(.63,.86,1.)*pow(rim,12.)*facing);
@@ -145,6 +153,7 @@ uniform vec2 res;
 uniform float glow,exposure,contrast,warm;
 uniform vec4 blast;
 uniform vec4 suns[2];
+uniform vec2 stellarRadii;
 uniform vec3 tints[2];
 varying vec2 vUv;
 vec3 sampleScene(vec2 uv){return texture(frame,uv).rgb;}
@@ -159,6 +168,17 @@ void main(){
   float rays=.53+.19*sin(atan(d.y,d.x)*21.)+.08*sin(atan(d.y,d.x)*55.);
   float streak=exp(-abs(d.y)*320.)*exp(-r*6.);
   vec3 light=tints[i]*(flare+.29*streak+exp(-r*23.)*rays*.52)+vec3(.94,.95,1.)*pow(a/(a+r),5.)*3.;
+  float sr=stellarRadii[i];
+  if(sr>.015&&r<sr*1.9){
+   float outside=(r-sr)/sr;
+   vec2 norm=d/sr;
+   float plasma=fb(vec3(norm*6.,time*.17));
+   float filaments=fb(vec3(norm*23.,time*.11+plasma*4.));
+   float loop=exp(-abs(outside-.055+plasma*.12)*28.);
+   float wake=loop*plasma*filaments+exp(-abs(outside)*8.)*(filaments*.39+plasma*.26);
+   light*=.035+.45*smoothstep(-.09,.035,outside)+.515*smoothstep(.04,.87,outside);
+   light+=tints[i]*wake*smoothstep(-.07,0.,outside)*1.7*(1.-smoothstep(.58,.88,outside));
+  }
   color+=light*suns[i].w*glow;
  }
  if(hole.z>0.)color=blackHole(uv,ratio,color);
@@ -183,4 +203,22 @@ void main(){
  color*=1.-.44*dot(off,off);
  color+=.005*(fract(sin(dot(gl_FragCoord.xy,vec2(5.32,68.2)))*27963.)-.5);
  gl_FragColor=vec4(color,1.);
+}`
+
+export const rings=`
+#include <logdepthbuf_pars_fragment>
+varying vec3 P;
+uniform vec3 tint,localSun;
+`+noise+`
+void main(){
+ #include <logdepthbuf_fragment>
+ float r=length(P.xy);
+ float den=smoothstep(1.23,1.58,r)*(1.-smoothstep(2.16,2.38,r));
+ float bands=.41+.55*fb(vec3(r*98.,0.,0.))+.07*sin(162.*r);
+ float gap=smoothstep(.021,.028,abs(r-1.955))*smoothstep(.004,.006,abs(r-2.203));
+ float a=(.16+.84*den)*gap*bands;
+ vec3 p=vec3(P.x,0.,P.y);
+ float shade=dot(localSun,p)<0.?smoothstep(.91,1.02,length(cross(p,localSun))):1.;
+ vec3 lit=mix(tint,vec3(.92,.9,.89),.37)*(.48+bands*.79)*(.13+.87*shade);
+ gl_FragColor=vec4(lit,a);
 }`
